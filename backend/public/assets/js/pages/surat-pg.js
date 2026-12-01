@@ -80,10 +80,22 @@ async function loadData() {
 
     const masuk = getResponseData(masukResponse);
     const keluar = getResponseData(keluarResponse);
+    let drafts = [];
+    try {
+      const draftResponse = await EOfficeAPI.getStaffSuratKeluarDrafts();
+      drafts = getResponseData(draftResponse);
+    } catch (_) {
+      showToast("Daftar draft belum dapat dimuat. Surat masuk dan keluar tetap ditampilkan.");
+    }
 
     return [
       ...masuk.map(s => mapSurat(s, "masuk")),
-      ...keluar.map(s => mapSurat(s, "keluar"))
+      ...keluar.map(s => mapSurat(s, "keluar")),
+      ...drafts.map(s => ({
+        ...mapSurat({...s, status: "Draft"}, "draft"),
+        pengirim: "Draft saya",
+        label: {text: "Draft", tone: "gray", dot: false}
+      }))
     ];
   }
 
@@ -213,15 +225,17 @@ document.getElementById("btn-filter-lanjutan").addEventListener("click", () => {
 document.getElementById("pgs-tbody").addEventListener("click", (event) => {
   const btn = event.target.closest("[data-preview]");
   if (!btn) return;
-  if (btn.dataset.jenis === "keluar") {
+  const id = btn.dataset.preview;
+  const jenis = btn.dataset.jenis;
+  if (jenis === "draft") {
+    window.location.href = `/pegawai/buat-surat?draft_id=${encodeURIComponent(id)}`;
+    return;
+  }
+  if (jenis === "keluar") {
     showToast("Detail surat keluar pegawai belum terhubung.");
     return;
   }
-  const id = btn.dataset.preview;
-const jenis = btn.dataset.jenis;
-
-window.location.href =
-  `/pegawai/detail-surat?id=${encodeURIComponent(id)}&jenis=${encodeURIComponent(jenis)}`;
+  window.location.href = `/pegawai/detail-surat?id=${encodeURIComponent(id)}&jenis=${encodeURIComponent(jenis)}`;
 });
 
 /* ===== Inisialisasi: muat data dulu, baru render ===== */
@@ -238,6 +252,17 @@ async function init() {
   }
 
   restoreState();
+  if (new URLSearchParams(location.search).get("jenis") === "keluar") {
+    currentJenis = "keluar";
+    sifatFilter = statusFilter = "all";
+    tanggalFilter = "";
+    document.getElementById("pgs-sifat").value = "all";
+    document.getElementById("pgs-status").value = "all";
+    document.getElementById("pgs-tanggal").value = "";
+    document.querySelectorAll(".pgs-tab").forEach(t => t.classList.toggle("is-active", t.dataset.jenis === currentJenis));
+    persistState();
+    history.replaceState(null, "", location.pathname);
+  }
   renderTable();
 }
 

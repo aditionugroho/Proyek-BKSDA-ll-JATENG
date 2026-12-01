@@ -1,200 +1,310 @@
-/* ============================================
-   PREVIEW SURAT KELUAR (PEGAWAI) — E-Office
-   Baca draftSurat dari sessionStorage (atau
-   mock default), render kertas, zoom & print
-   ============================================ */
+import { checkAuth } from "../auth.js";
 
-import { showToast } from "../components/toast.js";
-import { openModal } from "../components/modal.js";
+const session = checkAuth("pegawai");
+const $ = id => document.getElementById(id);
 
-/* ===== DATA DEFAULT (mock sesuai spesifikasi) ===== */
-const DEFAULT_SURAT = {
-  nomor: "S.123/SKSDA-JT/2023",
-  tanggalTtd: "Semarang, 24 Oktober 2023",
-  sifat: "Biasa",
-  lampiran: "1 (satu) berkas",
-  hal: "Undangan Rapat Koordinasi Pengelolaan Kawasan Konservasi",
-  tujuan: [
-    "Kepala Dinas Lingkungan Hidup Provinsi Jawa Tengah",
-    "Kepala Balai Taman Nasional Gunung Merbabu",
-    "Bupati Kabupaten Semarang"
-  ],
-  pembuka:
-    "Dalam rangka sinkronisasi program kerja pengelolaan kawasan konservasi dan keanekaragaman hayati di wilayah Provinsi Jawa Tengah untuk tahun anggaran 2024, bersama ini kami mengundang Bapak/Ibu untuk hadir pada Rapat Koordinasi yang akan diselenggarakan pada:",
-  rencana: [
-    { label: "Hari/Tanggal", nilai: "Kamis, 2 November 2023" },
-    { label: "Waktu", nilai: "09.00 WIB s.d. selesai" },
-    { label: "Tempat", nilai: "Ruang Rapat Utama SKSDA Jawa Tengah" },
-    { label: "Acara", nilai: "Pembahasan Rencana Kerja Tahunan Pengelolaan Kawasan Konservasi" }
-  ],
-  penutup:
-    "Mengingat pentingnya acara tersebut, kami memohon kehadiran Bapak/Ibu tepat pada waktunya. Demikian undangan ini kami sampaikan, atas perhatian dan kehadirannya diucapkan terima kasih.",
-  penandatangan: {
-    jabatan: "Kepala Balai,",
-    nama: "Ir. Darmanto, M.Si.",
-    nip: "NIP. 19700101 199503 1 001"
-  }
-};
+const paper = $("pgv-paper");
+const printButton = $("pgv-print");
+const zoomIn = $("pgv-zoom-in");
+const zoomOut = $("pgv-zoom-out");
 
-/* ===== Baca draft dari buat-surat (jika ada) ===== */
-function readDraft() {
-  try {
-    const raw = window.sessionStorage.getItem("draftSurat");
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
-const NAMA_BULAN = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-
-function formatTanggalTtd(iso) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return DEFAULT_SURAT.tanggalTtd;
-  return `Semarang, ${d.getDate()} ${NAMA_BULAN[d.getMonth()]} ${d.getFullYear()}`;
-}
-
-/* Gabungkan draft (bila ada) dengan default */
-function buildData() {
-  const draft = readDraft();
-  if (!draft) return DEFAULT_SURAT;
-
-  return {
-    ...DEFAULT_SURAT,
-    nomor: draft.nomor || DEFAULT_SURAT.nomor,
-    tanggalTtd: draft.tanggal ? formatTanggalTtd(draft.tanggal) : DEFAULT_SURAT.tanggalTtd,
-    hal: draft.perihal || DEFAULT_SURAT.hal,
-    tujuan: draft.penerima ? [draft.penerima] : DEFAULT_SURAT.tujuan,
-    paragrafTambahan: draft.isi || null,
-    lampiran: draft.lampiran > 0 ? `${draft.lampiran} berkas` : "-"
-  };
-}
-
-/* ===== IKON QR kecil (placeholder TTE) ===== */
-const QR_ICON =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect><line x1="14" y1="14" x2="21" y2="14"></line><line x1="14" y1="18" x2="21" y2="18"></line><line x1="14" y1="21" x2="17" y2="21"></line></svg>';
-
-/* ===== RENDER SURAT ===== */
-function renderSurat(data) {
-  document.getElementById("pgv-paper").innerHTML = `
-    <!-- KOP -->
-    <header class="pgv-kop">
-      <p class="pgv-kop-1">Kementerian Lingkungan Hidup dan Kehutanan</p>
-      <p class="pgv-kop-2">Direktorat Jenderal Konservasi Sumber Daya Alam dan Ekosistem</p>
-      <p class="pgv-kop-3">Seksi Konservasi Sumber Daya Alam Jawa Tengah</p>
-      <p class="pgv-kop-addr">
-        Gedung Manggala Wanabakti Blok I Lt. 3, Jl. Gatot Subroto, Senayan, Jakarta 10270<br />
-        Telepon: (021) 5731326, Faksimile: (021) 5731326<br />
-        Website: ksdae.menlhk.go.id, Email: SKSDAjateng@menlhk.go.id
-      </p>
-      <hr class="pgv-kop-line" />
-    </header>
-
-    <!-- Blok meta -->
-    <div class="pgv-meta">
-      <div class="pgv-meta-row">
-        <span>Nomor&nbsp;: ${data.nomor}</span>
-        <span>${data.tanggalTtd}</span>
-      </div>
-      <div class="pgv-meta-item"><span class="pgv-meta-label">Sifat</span><span>: ${data.sifat}</span></div>
-      <div class="pgv-meta-item"><span class="pgv-meta-label">Lampiran</span><span>: ${data.lampiran}</span></div>
-      <div class="pgv-meta-item"><span class="pgv-meta-label">Hal</span><span>: <strong>${data.hal}</strong></span></div>
-    </div>
-
-    <!-- Tujuan -->
-    <div class="pgv-tujuan">
-      Yth.
-      <div class="pgv-indent">
-        ${data.tujuan.join("<br />")}
-      </div>
-      di Tempat
-    </div>
-
-    <!-- Paragraf pembuka -->
-    <p class="pgv-para">${data.pembuka}</p>
-
-    <!-- Tabel rencana -->
-    <div class="pgv-rencana">
-      ${data.rencana
-        .map(
-          (r) => `
-          <div class="pgv-rencana-row">
-            <span class="pgv-rencana-label">${r.label}</span>
-            <span>: ${r.nilai}</span>
-          </div>`
-        )
-        .join("")}
-    </div>
-
-    <!-- Paragraf penutup -->
-    <p class="pgv-para">${data.penutup}</p>
-
-    <!-- Penandatangan + TTE -->
-    <div class="pgv-tte-block">
-      ${data.penandatangan.jabatan}
-      <div class="pgv-tte-space"></div>
-      <div class="pgv-tte-box">${QR_ICON}<span>TTE</span></div>
-      <span class="pgv-tte-nama">${data.penandatangan.nama}</span><br />
-      <span class="pgv-tte-nip">${data.penandatangan.nip}</span>
-    </div>`;
-}
-
-/* ===== ZOOM (0.7 – 1.4) ===== */
+const draftId = new URLSearchParams(location.search).get("draft_id");
+let draft = null;
 let scale = 1;
-const paper = document.getElementById("pgv-paper");
+
+const MONTHS = [
+  "Januari", "Februari", "Maret", "April",
+  "Mei", "Juni", "Juli", "Agustus",
+  "September", "Oktober", "November", "Desember"
+];
+
+function value(input) {
+  return typeof input === "string" ? input.trim() : "";
+}
+
+function dateText(input) {
+  const raw = value(input);
+  if (!raw) return "-";
+
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+
+    if (
+      month >= 1 && month <= 12 &&
+      day >= 1 && day <= 31
+    ) {
+      return `${day} ${MONTHS[month - 1]} ${year}`;
+    }
+  }
+
+  return raw;
+}
+
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+
+  return node;
+}
+
+function addText(parent, tag, className, text) {
+  const node = element(tag, className, text);
+  parent.appendChild(node);
+  return node;
+}
+
+function metaItem(parent, label, content) {
+  const row = element("div", "pgv-meta-item");
+  addText(row, "span", "pgv-meta-label", label);
+  addText(row, "span", "", ": " + (content || "-"));
+  parent.appendChild(row);
+}
+
+function renderEmpty() {
+  if (!paper) return;
+
+  paper.replaceChildren();
+
+  const message = element("div", "pgv-empty-state");
+
+  addText(
+    message,
+    "h2",
+    "",
+    "Draft tidak tersedia"
+  );
+
+  addText(
+    message,
+    "p",
+    "",
+    "Kembali ke formulir Buat Surat untuk mengisi dan menyimpan draft sementara."
+  );
+
+  paper.appendChild(message);
+
+  if (printButton) printButton.disabled = true;
+}
+
+function renderDocument(data) {
+  if (!paper) return;
+
+  paper.replaceChildren();
+
+  const header = element("header", "pgv-kop");
+
+  addText(
+    header,
+    "p",
+    "pgv-kop-1",
+    "Kementerian Lingkungan Hidup dan Kehutanan"
+  );
+
+  addText(
+    header,
+    "p",
+    "pgv-kop-2",
+    "Direktorat Jenderal Konservasi Sumber Daya Alam dan Ekosistem"
+  );
+
+  addText(
+    header,
+    "p",
+    "pgv-kop-3",
+    "Balai Konservasi Sumber Daya Alam Jawa Tengah"
+  );
+
+  const rule = element("hr", "pgv-kop-line");
+  header.appendChild(rule);
+  paper.appendChild(header);
+
+  const meta = element("div", "pgv-meta");
+
+  const firstRow = element("div", "pgv-meta-row");
+
+  addText(
+    firstRow,
+    "span",
+    "",
+    "Nomor agenda: " + (value(data.no_agenda) || "-")
+  );
+
+  addText(
+    firstRow,
+    "span",
+    "",
+    dateText(data.tanggal)
+  );
+
+  meta.appendChild(firstRow);
+
+  metaItem(meta, "Nomor", value(data.no_surat));
+  metaItem(meta, "Lampiran", data.file_path ? data.file_path.split("/").pop() : "Tidak ada");
+  metaItem(meta, "Hal", value(data.perihal));
+
+  paper.appendChild(meta);
+
+  const tujuan = element("div", "pgv-tujuan");
+
+  addText(tujuan, "div", "", "Yth.");
+
+  const indent = element("div", "pgv-indent");
+
+  addText(
+    indent,
+    "p",
+    "",
+    value(data.tujuan) || "-"
+  );
+
+  tujuan.appendChild(indent);
+  addText(tujuan, "div", "", "di Tempat");
+
+  paper.appendChild(tujuan);
+
+  const body = element("div", "pgv-document-body");
+
+  const content = value(data.isi_surat);
+
+  if (content) {
+    content.split(/\r?\n/).forEach(line => {
+      addText(body, "p", "pgv-para", line || "\u00A0");
+    });
+  } else {
+    addText(body, "p", "pgv-para", "Isi surat belum tersedia.");
+  }
+
+  paper.appendChild(body);
+
+  const signature = element("div", "pgv-tte-block");
+
+  addText(
+    signature,
+    "div",
+    "",
+    "Pejabat berwenang,"
+  );
+
+  signature.appendChild(
+    element("div", "pgv-tte-space")
+  );
+
+  const tte = element("div", "pgv-tte-box");
+
+  const label = element("span", "", "TTE");
+  tte.appendChild(label);
+
+  addText(
+    tte,
+    "span",
+    "",
+    "Placeholder - belum ditandatangani"
+  );
+
+  signature.appendChild(tte);
+
+  addText(
+    signature,
+    "span",
+    "pgv-tte-nama",
+    "Nama dan jabatan pejabat berwenang"
+  );
+
+  paper.appendChild(signature);
+
+  if (printButton) printButton.disabled = false;
+}
+
+function updateInformation() {
+  const values = {
+    "pgv-info-agenda": value(draft?.no_agenda) || "-",
+    "pgv-info-nomor": value(draft?.no_surat) || "-",
+    "pgv-info-tanggal": dateText(draft?.tanggal),
+    "pgv-info-tujuan": value(draft?.tujuan) || "-",
+    "pgv-info-perihal": value(draft?.perihal) || "-"
+  };
+
+  for (const [id, text] of Object.entries(values)) {
+    const node = $(id);
+    if (node) node.textContent = text;
+  }
+
+  const status = $("pgv-info-status");
+
+  if (status) {
+    status.textContent = draft
+      ? "Draft tersimpan di server"
+      : "Belum tersedia";
+  }
+  const attachmentInfo = $("pgv-attachment-info");
+  if (attachmentInfo) {
+    attachmentInfo.textContent = draft?.file_path
+      ? "Lampiran tersimpan: " + draft.file_path.split("/").pop()
+      : "Tidak ada lampiran pada draft ini.";
+  }
+}
 
 function applyZoom() {
-  paper.style.setProperty("--doc-scale", scale);
+  if (!paper) return;
+  paper.style.setProperty("--doc-scale", String(scale));
 }
 
-document.getElementById("pgv-zoom-in").addEventListener("click", () => {
-  scale = Math.min(1.4, Math.round((scale + 0.1) * 10) / 10);
+function zoom(delta) {
+  scale = Math.max(
+    0.7,
+    Math.min(1.4, Math.round((scale + delta) * 10) / 10)
+  );
+
   applyZoom();
+}
+
+async function loadDraft() {
+  if (!session?.userId || !draftId || !/^[1-9]\d*$/.test(draftId)) {
+    renderEmpty(); updateInformation(); return;
+  }
+  try {
+    const response = await EOfficeAPI.getStaffSuratKeluarDraft(draftId);
+    if (response?.status !== true || !response.data) throw new Error("Draft tidak tersedia.");
+    draft = response.data;
+    renderDocument(draft);
+  } catch (_) {
+    renderEmpty();
+  }
+  updateInformation();
+  applyZoom();
+}
+
+void loadDraft();
+
+zoomIn?.addEventListener("click", () => zoom(0.1));
+zoomOut?.addEventListener("click", () => zoom(-0.1));
+
+printButton?.addEventListener("click", () => {
+  if (draft) window.print();
 });
 
-document.getElementById("pgv-zoom-out").addEventListener("click", () => {
-  scale = Math.max(0.7, Math.round((scale - 0.1) * 10) / 10);
-  applyZoom();
-});
+const backButton = $("pgv-ajukan");
+const editLink = $("pgv-edit-draft");
+if (editLink && draftId) editLink.href = `/pegawai/buat-surat?draft_id=${encodeURIComponent(draftId)}`;
 
-/* ===== PRINT ===== */
-document.getElementById("pgv-print").addEventListener("click", () => window.print());
+if (backButton) {
+  backButton.textContent = "Kembali ke Buat Surat";
 
-/* ===== AJUKAN SURAT ===== */
-document.getElementById("pgv-ajukan").addEventListener("click", () => {
-  openModal({
-    title: "Ajukan Surat Keluar",
-    desc: "Surat akan diajukan untuk persetujuan dan penandatanganan elektronik. Lanjutkan?",
-    confirmLabel: "Ya, Ajukan",
-    onConfirm: () => {
-      const draft = JSON.parse(window.sessionStorage.getItem("draftSurat") || "null");
-
-      if (window.EOfficeAPI && EOfficeAPI.config.LIVE && draft) {
-        EOfficeAPI.createSuratKeluar({ ...draft, status: "Diajukan" })
-          .then(() => {
-            showToast("Surat diajukan");
-            setTimeout(() => {
-              window.location.href = "/pegawai/surat";
-            }, 800);
-          })
-          .catch(() => showToast("Gagal mengajukan surat. Periksa koneksi lalu coba lagi."));
-        return;
-      }
-
-      showToast("Surat diajukan");
-      setTimeout(() => {
-        window.location.href = "/pegawai/surat";
-      }, 800);
-    }
+  backButton.addEventListener("click", event => {
+    event.preventDefault();
+    window.location.assign(`/pegawai/buat-surat?draft_id=${encodeURIComponent(draftId || "")}`);
   });
-});
+}
 
-/* ===== LAMPIRAN (toast) ===== */
-document.getElementById("pgv-att-eye").addEventListener("click", () => {
-  showToast("Pratinjau lampiran menyusul");
-});
+const attachment = $("pgv-att-eye");
 
-/* ===== Inisialisasi ===== */
-renderSurat(buildData());
-applyZoom();
+if (attachment) {
+  attachment.hidden = !draft?.file_path;
+  attachment.disabled = !draft?.file_path;
+}

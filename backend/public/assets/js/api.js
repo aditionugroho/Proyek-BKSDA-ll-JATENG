@@ -238,7 +238,7 @@ const EOfficeAPI = (() => {
 
   /* ---------- REQUEST MULTIPART/FORMDATA (upload file) ---------- */
 
-  async function requestForm(method, path, formData) {
+  async function requestForm(method, path, formData, extraHeaders = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60000);
 
@@ -256,7 +256,8 @@ const EOfficeAPI = (() => {
             Accept: "application/json",
           },
           getToken() ? { Authorization: "Bearer " + getToken() } : {},
-          csrfToken ? { [CSRF_CONFIG.headerName]: csrfToken } : {}
+          csrfToken ? { [CSRF_CONFIG.headerName]: csrfToken } : {},
+          extraHeaders
         ),
         body: formData,
         signal: controller.signal,
@@ -418,30 +419,24 @@ const EOfficeAPI = (() => {
 
   function clearLogoutStorage() {
     let confirmed = true;
-
     for (const name of ["sessionStorage", "localStorage"]) {
-      for (const key of [TOKEN_KEY, "eoffice_session"]) {
-        try {
-          const storage = window[name];
-          storage.removeItem(key);
-        } catch (_) {
-          confirmed = false;
+      const keys = new Set([TOKEN_KEY, "eoffice_session", "staffSuratDraft", "draftSurat"]);
+      try {
+        const storage = window[name];
+        for (let i = 0; i < storage.length; i++) {
+          const key = storage.key(i);
+          if (key?.startsWith("staffSuratDraft:")) keys.add(key);
         }
+      } catch (_) { confirmed = false; }
+      for (const key of keys) {
+        try { window[name].removeItem(key); }
+        catch (_) { confirmed = false; }
+      }
+      for (const key of keys) {
+        try { if (window[name].getItem(key) !== null) confirmed = false; }
+        catch (_) { confirmed = false; }
       }
     }
-
-    for (const name of ["sessionStorage", "localStorage"]) {
-      for (const key of [TOKEN_KEY, "eoffice_session"]) {
-        try {
-          if (window[name].getItem(key) !== null) {
-            confirmed = false;
-          }
-        } catch (_) {
-          confirmed = false;
-        }
-      }
-    }
-
     return confirmed;
   }
 
@@ -1282,6 +1277,37 @@ const EOfficeAPI = (() => {
     return request("POST", "/surat-keluar", payload);
   }
 
+  // Persistent Staff surat keluar drafts (separate role-scoped API).
+  async function getStaffSuratKeluarDrafts() {
+    return request("GET", "/staf/surat-keluar/drafts");
+  }
+
+  async function getStaffSuratKeluarDraft(id) {
+    return request("GET", `/staf/surat-keluar/drafts/${encodeURIComponent(id)}`);
+  }
+
+  async function createStaffSuratKeluarDraft(payload) {
+    return request("POST", "/staf/surat-keluar/drafts", payload);
+  }
+
+  async function updateStaffSuratKeluarDraft(id, payload) {
+    return request("PATCH", `/staf/surat-keluar/drafts/${encodeURIComponent(id)}`, payload);
+  }
+
+  async function uploadStaffSuratKeluarDraft(id, file) {
+    const form = new FormData();
+    form.append("file", file, file.name);
+    return requestForm("POST", `/staf/surat-keluar/drafts/${encodeURIComponent(id)}/file`, form);
+  }
+
+  async function removeStaffSuratKeluarDraftFile(id) {
+    return request("DELETE", `/staf/surat-keluar/drafts/${encodeURIComponent(id)}/file`);
+  }
+
+  async function finalizeStaffSuratKeluarDraft(id) {
+    return request("POST", `/staf/surat-keluar/drafts/${encodeURIComponent(id)}/finalize`);
+  }
+
   /* ============================================
      ENDPOINT ADMIN (butuh token role admin)
      KONTRAK (LIVE):
@@ -1841,6 +1867,18 @@ const EOfficeAPI = (() => {
     getArsipSayaDetail: getArsipSayaDetail,
     getDashboardPegawai: getDashboardPegawai,
     createSuratKeluar: createSuratKeluar,
+    getStaffSuratKeluarDrafts: getStaffSuratKeluarDrafts,
+    getStaffSuratKeluarDraft: getStaffSuratKeluarDraft,
+    createStaffSuratKeluarDraft: createStaffSuratKeluarDraft,
+    updateStaffSuratKeluarDraft: updateStaffSuratKeluarDraft,
+    uploadStaffSuratKeluarDraft: uploadStaffSuratKeluarDraft,
+    removeStaffSuratKeluarDraftFile: removeStaffSuratKeluarDraftFile,
+    finalizeStaffSuratKeluarDraft: finalizeStaffSuratKeluarDraft,
+    uploadStaffSuratKeluar: (id, file, key) => {
+      const form = new FormData();
+      form.append("file", file, file.name);
+      return requestForm("POST", `/surat-keluar/${id}/file`, form, {"Idempotency-Key": key});
+    },
     getUsers: getUsers,
     createUser: createUser,
     deleteUser: deleteUser,

@@ -337,6 +337,23 @@ $routes->group(
     }
 );
 
+// STAFF — Persistent surat keluar drafts. Separate from Admin draft authorization.
+$routes->group(
+    'api/staf/surat-keluar/drafts',
+    ['filter' => 'role:staf'],
+    static function ($routes) {
+        $routes->get('', 'Api\StaffSuratKeluarDraftController::index');
+        $routes->post('', 'Api\StaffSuratKeluarDraftController::create');
+        $routes->get('(:num)', 'Api\StaffSuratKeluarDraftController::show/$1');
+        $routes->patch('(:num)', 'Api\StaffSuratKeluarDraftController::update/$1');
+        $routes->post('(:num)/file', 'Api\StaffSuratKeluarDraftController::uploadFile/$1');
+        $routes->get('(:num)/file', 'Api\StaffSuratKeluarDraftController::downloadFile/$1');
+        $routes->get('(:num)/preview', 'Api\StaffSuratKeluarDraftController::previewFile/$1');
+        $routes->delete('(:num)/file', 'Api\StaffSuratKeluarDraftController::removeFile/$1');
+        $routes->post('(:num)/finalize', 'Api\StaffSuratKeluarDraftController::finalize/$1');
+    }
+);
+
 // FIX ADM-02.3 — Daftar penandatangan Admin.
 
 $routes->get(

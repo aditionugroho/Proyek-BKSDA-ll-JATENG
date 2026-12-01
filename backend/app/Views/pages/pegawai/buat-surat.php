@@ -40,10 +40,12 @@ Buat Surat Keluar Baru - E-Office SKSDA
           </div>
 
           <!-- Baris 2 kolom -->
+          <div class="pgb-field"><label class="pgb-label" for="f-agenda">Nomor Agenda *</label><input type="text" id="f-agenda" /><p class="pgb-error" id="f-agenda-error" hidden>Wajib diisi</p></div>
           <div class="pgb-row-2">
             <div class="pgb-field">
               <label class="pgb-label" for="f-nomor">Nomor Surat <span class="pgb-req">*</span></label>
-              <textarea id="f-nomor" rows="2" placeholder="Tinggalkan kosong untuk auto-generate"></textarea>
+              <textarea id="f-nomor" rows="2" placeholder="Masukkan nomor surat"></textarea>
+              <p class="pgb-error" id="f-nomor-error" hidden>Wajib diisi</p>
               <p class="pgb-helper">Format: B-[No]/K.XX/TU/[Bulan]/[Tahun]</p>
             </div>
             <div class="pgb-field">
@@ -75,17 +77,10 @@ Buat Surat Keluar Baru - E-Office SKSDA
               </span>
               <h2 class="pgb-card-title">Isi Surat</h2>
             </div>
-            <div class="pgb-toolbar" role="toolbar" aria-label="Format isi surat">
-              <button type="button" class="pgb-tool" data-cmd="bold" title="Tebal"><span class="pgb-tool-b">B</span></button>
-              <button type="button" class="pgb-tool" data-cmd="italic" title="Miring"><span class="pgb-tool-i">I</span></button>
-              <button type="button" class="pgb-tool" data-cmd="insertUnorderedList" title="Daftar poin">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"></line><line x1="8" y1="12" x2="21" y2="12"></line><line x1="8" y1="18" x2="21" y2="18"></line><line x1="3" y1="6" x2="3.01" y2="6"></line><line x1="3" y1="12" x2="3.01" y2="12"></line><line x1="3" y1="18" x2="3.01" y2="18"></line></svg>
-              </button>
-            </div>
           </div>
 
           <div class="pgb-editor-wrap">
-            <div class="pgb-editor" id="f-isi" contenteditable="true" data-placeholder="Ketikkan isi surat di sini..." role="textbox" aria-multiline="true" aria-label="Isi surat"></div>
+            <div class="pgb-editor" id="f-isi" contenteditable="plaintext-only" style="white-space: pre-wrap; overflow-wrap: anywhere" data-placeholder="Ketikkan isi surat di sini..." role="textbox" aria-multiline="true" aria-label="Isi surat"></div>
           </div>
           <p class="pgb-error" id="f-isi-error" hidden>Wajib diisi</p>
         </div>
@@ -108,8 +103,8 @@ Buat Surat Keluar Baru - E-Office SKSDA
           <div class="pgb-dropzone" id="pgb-dropzone" role="button" tabindex="0" aria-label="Unggah lampiran">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
             <p class="pgb-dropzone-title">Klik atau seret file ke sini</p>
-            <p class="pgb-dropzone-sub">PDF, DOCX, JPG (Max. 10MB)</p>
-            <input type="file" id="pgb-file" accept=".pdf,.docx,.doc,.jpg,.jpeg,.png" hidden />
+            <p class="pgb-dropzone-sub">Satu PDF, DOCX, JPG atau PNG (Max. 10MB)</p>
+            <input type="file" id="pgb-file" accept=".pdf,.docx,.jpg,.jpeg,.png" hidden />
           </div>
           <p class="pgb-error" id="pgb-file-error" hidden></p>
 

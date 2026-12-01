@@ -663,18 +663,24 @@ if (!$user) {
          * Hapus OTP lama milik user.
          */
 
-        $this->otpModel
-            ->where(
-                'user_id',
-                $user['id']
-            )
-            ->delete();
-
-        /*
-         * Simpan OTP baru.
-         */
-
-        $this->otpModel->insert([
+        $db = null;
+        $transactionStarted = false;
+        try {
+            $db = db_connect();
+            if (!$db->transBegin()) {
+                throw new \RuntimeException('OTP_TRANSACTION_BEGIN');
+            }
+            $transactionStarted = true;
+            // Serialize issuance for the same existing user on InnoDB.
+            $locked = $db->query('SELECT id FROM users WHERE id = ? FOR UPDATE', [$user['id']]);
+            if (!$locked || !$locked->getRowArray()) {
+                throw new \RuntimeException('OTP_USER_LOCK_FAILURE');
+            }
+            $otpModel = new PasswordResetOtpModel($db);
+            if (!$otpModel->where('user_id', $user['id'])->delete()) {
+                throw new \RuntimeException('OTP_DELETE_FAILURE');
+            }
+        $otpId = $otpModel->insert([
 
             'user_id' =>
                 $user['id'],
@@ -703,6 +709,18 @@ if (!$user) {
             'reset_token_expires_at' =>
                 null,
         ]);
+
+            if (!$otpId || !$db->transStatus() || !$db->transCommit()) {
+                throw new \RuntimeException('OTP_PERSISTENCE_FAILURE');
+            }
+            $transactionStarted = false;
+        } catch (\Throwable $e) {
+            if ($transactionStarted) {
+                try { $db->transRollback(); } catch (\Throwable $ignored) {}
+            }
+            log_message('error', 'OTP_PERSISTENCE_EXCEPTION');
+            return $this->respond($genericResponse);
+        }
 
         /*
          * Kirim OTP.
@@ -746,223 +764,165 @@ if (!$user) {
 
     public function verifyOtp()
     {
-        $data =
-            $this->request
-                ->getJSON(true);
+        $data = $this->request->getJSON(true);
 
-        if (!$data) {
+        if (!is_array($data)) {
             return $this->respond([
                 'status' => false,
-                'message' =>
-                    'Request tidak valid.',
+                'message' => 'Request tidak valid.',
             ], 400);
         }
 
-        $email =
-            strtolower(
-                trim(
-                    $data['email'] ?? ''
-                )
-            );
+        $email = strtolower(trim((string) ($data['email'] ?? '')));
+        $otp = trim((string) ($data['otp'] ?? ''));
 
-        $otp =
-            trim(
-                $data['otp'] ?? ''
-            );
-
-        if (
-            $email === '' ||
-            $otp === ''
-        ) {
+        if ($email === '' || $otp === '') {
             return $this->respond([
                 'status' => false,
-                'message' =>
-                    'Email dan OTP wajib diisi.',
+                'message' => 'Email dan OTP wajib diisi.',
             ], 422);
         }
 
-        $user =
-            $this->userModel
-                ->where(
-                    'email',
-                    $email
-                )
-                ->where(
-                    'status',
-                    1
-                )
-                ->first();
+        $user = $this->userModel
+            ->where('email', $email)
+            ->where('status', 1)
+            ->first();
 
         if (!$user) {
             return $this->respond([
                 'status' => false,
-                'message' =>
-                    'OTP tidak valid atau sudah kedaluwarsa.',
+                'message' => 'OTP tidak valid atau sudah kedaluwarsa.',
             ], 400);
         }
 
-        /*
-         * Ambil OTP terbaru.
-         */
+        $db = db_connect();
+        $transactionStarted = false;
 
-        $otpRecord =
-            $this->otpModel
-                ->where(
-                    'user_id',
-                    $user['id']
-                )
-                ->where(
-                    'channel',
-                    'email'
-                )
-                ->orderBy(
-                    'id',
-                    'DESC'
-                )
+        try {
+            if (!$db->transBegin()) {
+                throw new \RuntimeException('OTP_VERIFY_TRANSACTION_BEGIN');
+            }
+            $transactionStarted = true;
+
+            // Use the same user-row lock as OTP issuance and password reset.
+            // This serializes all state transitions for one account.
+            $lockedUser = $db->query(
+                'SELECT id FROM users WHERE id = ? FOR UPDATE',
+                [(int) $user['id']]
+            )->getRowArray();
+
+            if (!$lockedUser) {
+                throw new \RuntimeException('OTP_VERIFY_USER_LOCK');
+            }
+
+            $otpModel = new PasswordResetOtpModel($db);
+            $otpRecord = $otpModel
+                ->where('user_id', (int) $user['id'])
+                ->where('channel', 'email')
+                ->orderBy('id', 'DESC')
                 ->first();
 
-        if (!$otpRecord) {
-            return $this->respond([
-                'status' => false,
-                'message' =>
-                    'OTP tidak valid atau sudah kedaluwarsa.',
-            ], 400);
-        }
+            if (!$otpRecord) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'OTP tidak valid atau sudah kedaluwarsa.',
+                ], 400);
+            }
 
-        /*
-         * Sudah pernah diverifikasi.
-         */
+            if (!empty($otpRecord['verified_at'])) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'OTP sudah pernah digunakan.',
+                ], 400);
+            }
 
-        if (
-            !empty(
-                $otpRecord['verified_at']
-            )
-        ) {
-            return $this->respond([
-                'status' => false,
-                'message' =>
-                    'OTP sudah pernah digunakan.',
-            ], 400);
-        }
+            if (
+                empty($otpRecord['expires_at']) ||
+                strtotime($otpRecord['expires_at']) < time()
+            ) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'OTP sudah kedaluwarsa.',
+                ], 400);
+            }
 
-        /*
-         * Cek expired.
-         */
+            if ((int) $otpRecord['attempt_count'] >= 5) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Batas percobaan OTP telah tercapai. Silakan minta OTP baru.',
+                ], 429);
+            }
 
-        if (
-            strtotime(
-                $otpRecord['expires_at']
-            ) < time()
-        ) {
-            return $this->respond([
-                'status' => false,
-                'message' =>
-                    'OTP sudah kedaluwarsa.',
-            ], 400);
-        }
+            if (!password_verify($otp, $otpRecord['otp_hash'])) {
+                $updated = $otpModel->update(
+                    $otpRecord['id'],
+                    [
+                        'attempt_count' => (int) $otpRecord['attempt_count'] + 1,
+                    ]
+                );
 
-        /*
-         * Maksimal 5 percobaan.
-         */
+                if (!$updated || !$db->transStatus() || !$db->transCommit()) {
+                    throw new \RuntimeException('OTP_ATTEMPT_UPDATE_FAILURE');
+                }
 
-        if (
-            (int)
-            $otpRecord['attempt_count']
-            >= 5
-        ) {
-            return $this->respond([
-                'status' => false,
-                'message' =>
-                    'Batas percobaan OTP telah tercapai. Silakan minta OTP baru.',
-            ], 429);
-        }
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'OTP tidak valid.',
+                ], 400);
+            }
 
-        /*
-         * OTP salah.
-         */
-
-        if (
-            !password_verify(
-                $otp,
-                $otpRecord['otp_hash']
-            )
-        ) {
-
-            $this->otpModel->update(
-                $otpRecord['id'],
-                [
-                    'attempt_count' =>
-                        (int)
-                        $otpRecord['attempt_count']
-                        + 1,
-                ]
-            );
-
-            return $this->respond([
-                'status' => false,
-                'message' =>
-                    'OTP tidak valid.',
-            ], 400);
-        }
-
-        /*
-         * OTP benar.
-         */
-
-        $resetToken =
-            bin2hex(
-                random_bytes(32)
-            );
-
-        /*
-         * Database hanya menyimpan hash.
-         */
-
-        $resetTokenHash =
-            hash(
-                'sha256',
-                $resetToken
-            );
-
-        /*
-         * Reset token berlaku 10 menit.
-         */
-
-        $resetTokenExpiresAt =
-            date(
+            $resetToken = bin2hex(random_bytes(32));
+            $resetTokenExpiresAt = date(
                 'Y-m-d H:i:s',
                 time() + (10 * 60)
             );
 
-        $this->otpModel->update(
-            $otpRecord['id'],
-            [
-                'verified_at' =>
-                    date('Y-m-d H:i:s'),
+            $updated = $otpModel->update(
+                $otpRecord['id'],
+                [
+                    'verified_at' => date('Y-m-d H:i:s'),
+                    'reset_token_hash' => hash('sha256', $resetToken),
+                    'reset_token_expires_at' => $resetTokenExpiresAt,
+                ]
+            );
 
-                'reset_token_hash' =>
-                    $resetTokenHash,
+            if (!$updated || !$db->transStatus() || !$db->transCommit()) {
+                throw new \RuntimeException('OTP_VERIFY_PERSISTENCE_FAILURE');
+            }
 
-                'reset_token_expires_at' =>
-                    $resetTokenExpiresAt,
-            ]
-        );
+            $transactionStarted = false;
 
-        return $this->respond([
-            'status' => true,
+            return $this->respond([
+                'status' => true,
+                'message' => 'OTP berhasil diverifikasi.',
+                'data' => [
+                    'reset_token' => $resetToken,
+                    'expires_at' => $resetTokenExpiresAt,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            if ($transactionStarted) {
+                try {
+                    $db->transRollback();
+                } catch (\Throwable $ignored) {
+                }
+            }
 
-            'message' =>
-                'OTP berhasil diverifikasi.',
-
-            'data' => [
-
-                'reset_token' =>
-                    $resetToken,
-
-                'expires_at' =>
-                    $resetTokenExpiresAt,
-            ],
-        ]);
+            log_message('error', 'OTP_VERIFY_TRANSACTION_EXCEPTION');
+            return $this->respond([
+                'status' => false,
+                'message' => 'Verifikasi OTP tidak dapat diproses. Silakan coba kembali.',
+            ], 500);
+        }
     }
 
     /*
@@ -973,187 +933,160 @@ if (!$user) {
 
     public function resetPassword()
     {
-        $data =
-            $this->request
-                ->getJSON(true);
+        $data = $this->request->getJSON(true);
 
-        if (!$data) {
+        if (!is_array($data)) {
             return $this->respond([
                 'status' => false,
-                'message' =>
-                    'Request tidak valid.',
+                'message' => 'Request tidak valid.',
             ], 400);
         }
 
-        $resetToken =
-            trim(
-                $data['reset_token'] ?? ''
-            );
+        $resetToken = trim((string) ($data['reset_token'] ?? ''));
+        $newPassword = (string) ($data['new_password'] ?? '');
+        $confirmPassword = (string) ($data['confirm_password'] ?? '');
 
-        $newPassword =
-            $data['new_password'] ?? '';
-
-        $confirmPassword =
-            $data['confirm_password'] ?? '';
-
-        if (
-            $resetToken === '' ||
-            $newPassword === '' ||
-            $confirmPassword === ''
-        ) {
+        if ($resetToken === '' || $newPassword === '' || $confirmPassword === '') {
             return $this->respond([
                 'status' => false,
-                'message' =>
-                    'Semua field wajib diisi.',
+                'message' => 'Semua field wajib diisi.',
             ], 422);
         }
 
-        if (
-            $newPassword !==
-            $confirmPassword
-        ) {
+        if ($newPassword !== $confirmPassword) {
             return $this->respond([
                 'status' => false,
-                'message' =>
-                    'Konfirmasi password tidak sama.',
+                'message' => 'Konfirmasi password tidak sama.',
             ], 422);
         }
 
-        /*
-         * Minimal password.
-         */
-
-        if (
-            strlen($newPassword) < 8
-        ) {
+        if (strlen($newPassword) < 8 || strlen($newPassword) > 128) {
             return $this->respond([
                 'status' => false,
-                'message' =>
-                    'Password minimal 8 karakter.',
+                'message' => 'Password harus terdiri dari 8 sampai 128 karakter.',
             ], 422);
         }
 
-        $resetTokenHash =
-            hash(
-                'sha256',
-                $resetToken
-            );
+        $resetTokenHash = hash('sha256', $resetToken);
+        $db = db_connect();
+        $transactionStarted = false;
 
-        $otpRecord =
-            $this->otpModel
-                ->where(
-                    'reset_token_hash',
-                    $resetTokenHash
-                )
-                ->first();
+        try {
+            if (!$db->transBegin()) {
+                throw new \RuntimeException('PASSWORD_RESET_TRANSACTION_BEGIN');
+            }
+            $transactionStarted = true;
 
-        if (!$otpRecord) {
+            // Read user_id first, then acquire locks in the same order as
+            // forgotPassword()/verifyOtp(): users row, then OTP row.
+            $preliminary = $db->table('password_reset_otps')
+                ->select('id, user_id')
+                ->where('reset_token_hash', $resetTokenHash)
+                ->get()
+                ->getRowArray();
+
+            if (!$preliminary) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Reset token tidak valid.',
+                ], 400);
+            }
+
+            $lockedUser = $db->query(
+                'SELECT id FROM users WHERE id = ? FOR UPDATE',
+                [(int) $preliminary['user_id']]
+            )->getRowArray();
+
+            if (!$lockedUser) {
+                throw new \RuntimeException('PASSWORD_RESET_USER_LOCK');
+            }
+
+            $otpRecord = $db->query(
+                'SELECT * FROM password_reset_otps WHERE id = ? AND reset_token_hash = ? FOR UPDATE',
+                [(int) $preliminary['id'], $resetTokenHash]
+            )->getRowArray();
+
+            if (!$otpRecord) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Reset token tidak valid atau sudah digunakan.',
+                ], 400);
+            }
+
+            if (empty($otpRecord['verified_at'])) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'OTP belum diverifikasi.',
+                ], 400);
+            }
+
+            if (
+                empty($otpRecord['reset_token_expires_at']) ||
+                strtotime($otpRecord['reset_token_expires_at']) < time()
+            ) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Reset token sudah kedaluwarsa.',
+                ], 400);
+            }
+
+            $passwordHash = password_hash($newPassword, PASSWORD_BCRYPT);
+            if ($passwordHash === false) {
+                throw new \RuntimeException('PASSWORD_HASH_FAILURE');
+            }
+
+            $userUpdated = $db->table('users')
+                ->where('id', (int) $otpRecord['user_id'])
+                ->update(['password' => $passwordHash]);
+
+            if ($userUpdated === false) {
+                throw new \RuntimeException('PASSWORD_UPDATE_FAILURE');
+            }
+
+            $tokensUpdated = $db->table('auth_tokens')
+                ->where('user_id', (int) $otpRecord['user_id'])
+                ->where('revoked_at', null)
+                ->update(['revoked_at' => date('Y-m-d H:i:s')]);
+
+            if ($tokensUpdated === false) {
+                throw new \RuntimeException('TOKEN_REVOCATION_FAILURE');
+            }
+
+            $otpDeleted = $db->table('password_reset_otps')
+                ->where('id', (int) $otpRecord['id'])
+                ->delete();
+
+            if (!$otpDeleted || !$db->transStatus() || !$db->transCommit()) {
+                throw new \RuntimeException('PASSWORD_RESET_COMMIT_FAILURE');
+            }
+
+            $transactionStarted = false;
+
+            return $this->respond([
+                'status' => true,
+                'message' => 'Password berhasil diubah. Silakan login kembali.',
+            ]);
+        } catch (\Throwable $e) {
+            if ($transactionStarted) {
+                try {
+                    $db->transRollback();
+                } catch (\Throwable $ignored) {
+                }
+            }
+
+            log_message('error', 'PASSWORD_RESET_TRANSACTION_EXCEPTION');
             return $this->respond([
                 'status' => false,
-                'message' =>
-                    'Reset token tidak valid.',
-            ], 400);
+                'message' => 'Reset password tidak dapat diproses. Silakan coba kembali.',
+            ], 500);
         }
-
-        /*
-         * OTP harus sudah diverifikasi.
-         */
-
-        if (
-            empty(
-                $otpRecord['verified_at']
-            )
-        ) {
-            return $this->respond([
-                'status' => false,
-                'message' =>
-                    'OTP belum diverifikasi.',
-            ], 400);
-        }
-
-        /*
-         * Reset token expired.
-         */
-
-        if (
-            empty(
-                $otpRecord[
-                    'reset_token_expires_at'
-                ]
-            ) ||
-            strtotime(
-                $otpRecord[
-                    'reset_token_expires_at'
-                ]
-            ) < time()
-        ) {
-            return $this->respond([
-                'status' => false,
-                'message' =>
-                    'Reset token sudah kedaluwarsa.',
-            ], 400);
-        }
-
-        /*
-         * Update password.
-         */
-
-        $passwordHash =
-            password_hash(
-                $newPassword,
-                PASSWORD_BCRYPT
-            );
-
-        $this->userModel->update(
-            $otpRecord['user_id'],
-            [
-                'password' =>
-                    $passwordHash,
-            ]
-        );
-
-        /*
-         * Hapus semua login token lama.
-         * User harus login ulang.
-         */
-
-        $activeTokens =
-            $this->tokenModel
-                ->where(
-                    'user_id',
-                    $otpRecord['user_id']
-                )
-                ->where(
-                    'revoked_at',
-                    null
-                )
-                ->findAll();
-
-        foreach (
-            $activeTokens as $token
-        ) {
-            $this->tokenModel->update(
-                $token['id'],
-                [
-                    'revoked_at' =>
-                        date('Y-m-d H:i:s'),
-                ]
-            );
-        }
-
-        /*
-         * Hapus OTP setelah berhasil.
-         */
-
-        $this->otpModel
-            ->delete(
-                $otpRecord['id']
-            );
-
-        return $this->respond([
-            'status' => true,
-            'message' =>
-                'Password berhasil diubah. Silakan login kembali.',
-        ]);
     }
 }

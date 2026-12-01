@@ -486,7 +486,7 @@ class SuratKeluarController extends BaseController
         $workflowData = [];
 
         if ($this->hasWorkflowFields($data)) {
-            if ($actor['role'] !== 'admin') {
+            if ($actor['role'] !== 'admin' && !($actor['role'] === 'staf' && !$this->hasWorkflowFields(array_diff_key($data, ['isi_surat' => true])))) {
                 return $this->respond([
                     'status' => false,
                     'message' => 'Field workflow hanya dapat diisi Admin.',
@@ -503,6 +503,7 @@ class SuratKeluarController extends BaseController
             }
         }
 
+        try {
         $id = $this->suratModel->insert(array_merge([
             'created_by' => $userId,
             'resort_id' => $chosenResortId,
@@ -518,7 +519,18 @@ class SuratKeluarController extends BaseController
             'file_path' => null,
         ], $workflowData), true);
 
+        } catch (\Throwable $e) {
+            if ((int) $e->getCode() === 1062) {
+                return $this->respond(['status' => false, 'message' => 'Nomor unik surat sudah digunakan.'], 409);
+            }
+            throw $e;
+        }
+
         if (!$id) {
+            $error = db_connect()->error();
+            if ((int) ($error['code'] ?? 0) === 1062) {
+                return $this->respond(['status' => false, 'message' => 'Nomor unik surat sudah digunakan.'], 409);
+            }
             return $this->respond([
                 'status' => false,
                 'message' =>

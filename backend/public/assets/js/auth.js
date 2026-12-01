@@ -86,29 +86,24 @@ let logoutSessionInFlight = null;
 
 function clearLocalAuthStorage() {
   let confirmed = true;
-
   for (const name of ["sessionStorage", "localStorage"]) {
-    for (const key of ["eoffice_token", SESSION_KEY]) {
-      try {
-        window[name].removeItem(key);
-      } catch (_) {
-        confirmed = false;
+    const keys = new Set(["eoffice_token", SESSION_KEY, "staffSuratDraft", "draftSurat"]);
+    try {
+      const storage = window[name];
+      for (let i = 0; i < storage.length; i++) {
+        const key = storage.key(i);
+        if (key?.startsWith("staffSuratDraft:")) keys.add(key);
       }
+    } catch (_) { confirmed = false; }
+    for (const key of keys) {
+      try { window[name].removeItem(key); }
+      catch (_) { confirmed = false; }
+    }
+    for (const key of keys) {
+      try { if (window[name].getItem(key) !== null) confirmed = false; }
+      catch (_) { confirmed = false; }
     }
   }
-
-  for (const name of ["sessionStorage", "localStorage"]) {
-    for (const key of ["eoffice_token", SESSION_KEY]) {
-      try {
-        if (window[name].getItem(key) !== null) {
-          confirmed = false;
-        }
-      } catch (_) {
-        confirmed = false;
-      }
-    }
-  }
-
   return confirmed;
 }
 
