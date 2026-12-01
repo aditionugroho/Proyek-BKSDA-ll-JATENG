@@ -4,48 +4,10 @@
    tambah disposisi baru, modal detail
    ============================================ */
 
-import { SURAT_MASUK as SURAT_MASUK_MOCK } from "../data/surat-masuk.js";
 import { showToast } from "../components/toast.js";
 import { openModal } from "../components/modal.js";
-import { tambahNotif } from "../utils/notif-mock.js";
 
-/* ===== MOCK DATA (fallback selama backend belum siap) ===== */
-const DISPOSISI_MOCK = [
-  {
-    id: 1,
-    nomor: "DSP-10/23-001",
-    surat: "SM-2023/10/001 - Laporan Patroli K",
-    pic: "Budi Santoso",
-    tanggal: "24 Okt 2023",
-    deadline: "26 Okt 2023",
-    instruksi: "Segera ditindaklanjuti",
-    catatan: "Koordinasikan dengan resort setempat."
-  },
-  {
-    id: 2,
-    nomor: "DSP-10/23-002",
-    surat: "SM-2023/10/045 - Undangan Rapa",
-    pic: "Siti Rahma",
-    tanggal: "23 Okt 2023",
-    deadline: "28 Okt 2023",
-    instruksi: "Untuk dilaporkan",
-    catatan: ""
-  },
-  {
-    id: 3,
-    nomor: "DSP-10/23-003",
-    surat: "SM-2023/09/112 - Permohonan Izin",
-    pic: "Andi Wijaya",
-    tanggal: "20 Okt 2023",
-    deadline: "25 Okt 2023",
-    instruksi: "Untuk ditelaah",
-    catatan: "Periksa kelengkapan berkas."
-  }
-];
-
-const TOTAL_MOCK = 24; // total sistem (untuk teks "dari N disposisi")
-
-/* ===== DATA: diisi loadData() — API saat LIVE, mock saat belum ===== */
+/* ===== DATA: diisi loadData() murni dari API ===== */
 let disposisiData = [];
 
 function escapeHtml(value) {
@@ -78,41 +40,40 @@ function formatTanggalAPI(value) {
 let totalDisposisi = 0;
 
 async function loadData() {
-  if (window.EOfficeAPI && EOfficeAPI.config.LIVE) {
-    const response = await EOfficeAPI.request(
-      "GET",
-      "/disposisi?per_page=50"
-    );
-
-    if (!response.status || !Array.isArray(response.data)) {
-      throw new Error(
-        response.message || "Format data disposisi tidak valid."
-      );
-    }
-
-    totalDisposisi =
-      Number(response.pagination?.total) || response.data.length;
-
-    return response.data.map((item) => ({
-      id: item.id,
-      nomor: `DSP-${item.id}`,
-      surat: [
-        item.no_surat || item.no_agenda || `Surat #${item.surat_masuk_id}`,
-        item.perihal
-      ].filter(Boolean).join(" - "),
-      pic: item.ke_user_name || "Tidak diketahui",
-      tanggal: formatTanggalAPI(item.created_at),
-      deadline: item.deadline
-        ? formatTanggalAPI(item.deadline)
-        : "",
-      instruksi: item.catatan || "",
-      catatan: item.catatan || "",
-      status: item.status
-    }));
+  if (!window.EOfficeAPI || !EOfficeAPI.config.LIVE) {
+    throw new Error("API backend belum siap.");
   }
 
-  totalDisposisi = DISPOSISI_MOCK.length;
-  return DISPOSISI_MOCK;
+  const response = await EOfficeAPI.request(
+    "GET",
+    "/disposisi?per_page=50"
+  );
+
+  if (!response.status || !Array.isArray(response.data)) {
+    throw new Error(
+      response.message || "Format data disposisi tidak valid."
+    );
+  }
+
+  totalDisposisi =
+    Number(response.pagination?.total) || response.data.length;
+
+  return response.data.map((item) => ({
+    id: item.id,
+    nomor: `DSP-${item.id}`,
+    surat: [
+      item.no_surat || item.no_agenda || `Surat #${item.surat_masuk_id}`,
+      item.perihal
+    ].filter(Boolean).join(" - "),
+    pic: item.ke_user_name || "Tidak diketahui",
+    tanggal: formatTanggalAPI(item.created_at),
+    deadline: item.deadline
+      ? formatTanggalAPI(item.deadline)
+      : "",
+    instruksi: item.catatan || "",
+    catatan: item.catatan || "",
+    status: item.status
+  }));
 }
 
 
@@ -126,11 +87,6 @@ async function isiDaftarSurat() {
 
   if (!window.EOfficeAPI || !EOfficeAPI.config.LIVE) {
     datalist.replaceChildren();
-    SURAT_MASUK_MOCK.forEach((s) => {
-      const option = document.createElement("option");
-      option.value = `${s.nomor} - ${s.perihal}`;
-      datalist.appendChild(option);
-    });
     return;
   }
 

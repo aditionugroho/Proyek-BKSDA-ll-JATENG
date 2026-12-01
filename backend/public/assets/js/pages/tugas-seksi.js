@@ -4,35 +4,34 @@
    dropdown menu ⋮, progress bar warna
    ============================================ */
 
-import { TUGAS_SEKSI as TUGAS_MOCK } from "../data/tugas-seksi.js";
 import { showToast } from "../components/toast.js";
 import { saveListState, loadListState } from "../utils/state.js";
 
 const STATE_KEY = "tugas-seksi-ks";
 
-/* ===== DATA: diisi loadData() — API saat LIVE, mock saat belum ===== */
+/* ===== DATA: diisi loadData() murni dari API ===== */
 let tugasData = [];
 
 async function loadData() {
-  if (window.EOfficeAPI?.config?.LIVE) {
-    const response = await EOfficeAPI.getTugas();
-
-    const valid =
-      Array.isArray(response) ||
-      Array.isArray(response?.data) ||
-      Array.isArray(response?.data?.data);
-
-    if (!valid || response?.status === false) {
-      throw new Error(
-        response?.message ||
-        "Format respons API tugas tidak valid."
-      );
-    }
-
-    return response;
+  if (!window.EOfficeAPI?.config?.LIVE) {
+    throw new Error("API backend belum siap.");
   }
 
-  return TUGAS_MOCK;
+  const response = await EOfficeAPI.getTugas();
+
+  const valid =
+    Array.isArray(response) ||
+    Array.isArray(response?.data) ||
+    Array.isArray(response?.data?.data);
+
+  if (!valid || response?.status === false) {
+    throw new Error(
+      response?.message ||
+      "Format respons API tugas tidak valid."
+    );
+  }
+
+  return response;
 }
 
 /* ===== IKON SVG INLINE ===== */

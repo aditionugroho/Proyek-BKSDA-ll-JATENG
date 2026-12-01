@@ -4,39 +4,47 @@
    agenda hari terpilih dari jadwalData
    ============================================ */
 
-import { jadwalData as JADWAL_MOCK, HARI_INI_MOCK } from "../data/jadwal.js";
 import { showToast } from "../components/toast.js";
 import { openModal } from "../components/modal.js";
 
-/* ===== DATA: diisi loadData() — API saat LIVE, mock saat belum ===== */
+/* ===== DATA: diisi loadData() murni dari API ===== */
 let jadwalData = [];
-let todayIso = HARI_INI_MOCK; // LIVE: diganti tanggal dari server
+function toLocalIsoDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
+
+let todayIso = toLocalIsoDate(new Date());
 let agendaDates = new Set();
 
 async function loadData() {
-  if (window.EOfficeAPI && EOfficeAPI.config.LIVE) {
-    const res = await EOfficeAPI.getJadwal();
-
-    if (
-      !res ||
-      res.status === false ||
-      !Array.isArray(res.agenda)
-    ) {
-      throw new Error(res?.message || "Format respons API jadwal tidak valid.");
-    }
-
-    if (
-      typeof res.hariIni !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(res.hariIni) ||
-      Number.isNaN(new Date(res.hariIni).getTime())
-    ) {
-      throw new Error("Tanggal hariIni dari API tidak valid.");
-    }
-
-    todayIso = res.hariIni;
-    return res.agenda;
+  if (!window.EOfficeAPI || !EOfficeAPI.config.LIVE) {
+    throw new Error("API backend belum siap.");
   }
-  return JADWAL_MOCK;
+
+  const res = await EOfficeAPI.getJadwal();
+
+  if (
+    !res ||
+    res.status === false ||
+    !Array.isArray(res.agenda)
+  ) {
+    throw new Error(res?.message || "Format respons API jadwal tidak valid.");
+  }
+
+  if (
+    typeof res.hariIni !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(res.hariIni) ||
+    Number.isNaN(new Date(res.hariIni).getTime())
+  ) {
+    throw new Error("Tanggal hariIni dari API tidak valid.");
+  }
+
+  todayIso = res.hariIni;
+  return res.agenda;
 }
 
 /* ===== IKON ===== */
@@ -57,10 +65,10 @@ function iso(y, m, d) {
 }
 
 /* ===== STATE ===== */
-let today = new Date(HARI_INI_MOCK);
+let today = new Date();
 let viewYear = today.getFullYear();
 let viewMonth = today.getMonth();
-let selectedIso = HARI_INI_MOCK;
+let selectedIso = todayIso;
 
 /* ===== RENDER: stat card (dihitung dari data) ===== */
 function renderStats() {
