@@ -4,13 +4,12 @@
    modal placeholder tugas baru
    ============================================ */
 
-import { tugasSayaData as TUGAS_SAYA_MOCK } from "../data/tugas-saya.js";
 import { openModal } from "../components/modal.js";
 import { saveListState, loadListState } from "../utils/state.js";
 
 const STATE_KEY = "tugas-saya-pg";
 
-/* ===== DATA: diisi loadData() — API saat LIVE, mock saat belum ===== */
+/* ===== DATA: diisi loadData() murni dari API ===== */
 let tugasSayaData = [];
 
 function extractData(response) {
@@ -118,12 +117,11 @@ function mapTugas(d) {
 }
 
 async function loadData() {
-  if (window.EOfficeAPI?.config?.LIVE) {
-    const response = await EOfficeAPI.getTugasSaya();
-    return extractData(response).map(mapTugas);
+  if (!window.EOfficeAPI?.config?.LIVE) {
+    throw new Error("API backend belum siap.");
   }
-
-  return TUGAS_SAYA_MOCK;
+  const response = await EOfficeAPI.getTugasSaya();
+  return extractData(response).map(mapTugas);
 }
 
 /* ===== IKON ===== */

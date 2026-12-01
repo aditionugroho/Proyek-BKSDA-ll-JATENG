@@ -4,22 +4,19 @@
    tandai dibaca, pagination 2 halaman
    ============================================ */
 
-import { notifData as NOTIF_MOCK } from "../data/notifikasi.js";
 import { showToast } from "../components/toast.js";
 import { saveListState, loadListState } from "../utils/state.js";
-import { ambilNotif, tandaiDibaca, tandaiSemuaDibaca } from "../utils/notif-mock.js";
 
 const STATE_KEY = "notifikasi-ks";
 
-/* ===== DATA: diisi loadData() — API saat LIVE, mock saat belum ===== */
+/* ===== DATA: diisi loadData() murni dari API ===== */
 let notifData = [];
 
 async function loadData() {
-  if (window.EOfficeAPI && EOfficeAPI.config.LIVE) {
-    return EOfficeAPI.getNotifikasi();
+  if (!window.EOfficeAPI || !EOfficeAPI.config.LIVE) {
+    throw new Error("API backend belum siap.");
   }
-  /* Mock: notifikasi dinamis (pemicu aksi pengguna) + data contoh */
-  return [...ambilNotif("ks"), ...NOTIF_MOCK];
+  return EOfficeAPI.getNotifikasi();
 }
 
 /* ===== IKON ===== */
