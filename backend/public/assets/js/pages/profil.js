@@ -8,14 +8,7 @@ import { showToast } from "../components/toast.js";
 import { openModal } from "../components/modal.js";
 
 /* ===== DATA PROFIL: diisi loadProfil() — API saat LIVE, mock saat belum ===== */
-const PROFILE_MOCK = {
-  nama: "Alex Rivera",
-  jabatan: "Kepala Seksi Konservasi Wilayah",
-  nip: "198505122010011001",
-  unit: "SKSDA Jawa Tengah",
-  email: "alex.rivera@SKSDA-jateng.go.id",
-  telepon: "0812-3456-7890"
-};
+
 
 let PROFILE = null;
 
@@ -47,7 +40,7 @@ async function loadProfil() {
     };
   }
 
-  return { ...PROFILE_MOCK };
+  throw new Error("Backend aktif diperlukan.");
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -71,6 +64,7 @@ function applyProfile() {
   emailInput.value = PROFILE.email;
   teleponInput.value = PROFILE.telepon;
   document.getElementById("pf-name").textContent = PROFILE.nama;
+  document.getElementById("pf-avatar-text").textContent = PROFILE.nama === "Belum tersedia" ? "?" : PROFILE.nama.split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
 }
 
 /* ===== MODE EDIT ===== */
@@ -114,7 +108,7 @@ editBtn.addEventListener("click", async () => {
     namaError.hidden = true;
   }
 
-  if (!EMAIL_RE.test(email)) {
+  if (email && !EMAIL_RE.test(email)) {
     emailError.textContent = "Format email tidak valid";
     emailError.hidden = false;
     valid = false;
@@ -156,15 +150,14 @@ editBtn.addEventListener("click", async () => {
       PROFILE.unit = String(p.unit || "Belum tersedia");
 
     } else {
-      PROFILE.nama = nama;
-      PROFILE.email = email;
-      PROFILE.telepon = telepon;
+      throw new Error("Backend aktif diperlukan.");
     }
 
     applyProfile();
     setEditMode(false);
 
     showToast("Profil berhasil diperbarui.");
+    location.reload();
 
   } catch (error) {
     console.error("Gagal menyimpan profil:", error);
@@ -198,7 +191,7 @@ document.querySelectorAll("[data-locked]").forEach((input) => {
 document.getElementById("btn-password").addEventListener("click", () => {
   openModal({
     title: "Ubah Kata Sandi",
-    desc: "Masukkan password lama dan password baru (8-128 karakter).",
+    desc: "Masukkan password lama dan password baru (8-72 byte).",
     html: `
       <div class="app-modal-list">
         <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
@@ -237,8 +230,8 @@ document.getElementById("btn-password").addEventListener("click", () => {
         return false;
       }
 
-      if (baru.length < 8 || baru.length > 128) {
-        showError("Password baru harus 8-128 karakter.");
+      if (new TextEncoder().encode(baru).length < 8 || new TextEncoder().encode(baru).length > 72 || baru.includes("\0")) {
+        showError("Password baru harus 8-72 byte.");
         return false;
       }
 
@@ -309,6 +302,8 @@ document.getElementById("btn-logout").addEventListener("click", () => {
 async function init() {
   try {
     PROFILE = await loadProfil();
+    editBtn.disabled = false;
+    document.getElementById("btn-password").disabled = false;
   } catch (error) {
     console.error("Gagal memuat profil Kepala Seksi:", error);
 
@@ -323,10 +318,12 @@ async function init() {
 
     editBtn.disabled = true;
     document.getElementById("btn-password").disabled = true;
-    showToast("Profil gagal dimuat. Periksa koneksi atau login ulang.");
+    showToast("Profil gagal dimuat. Periksa koneksi atau login ulang.", "error");
   }
 
   applyProfile();
 }
 
+editBtn.disabled = true;
+document.getElementById("btn-password").disabled = true;
 init();

@@ -848,18 +848,60 @@ function hideMockPanels() {
     verification.hidden = true;
   }
 
-  // Nonaktifkan HANYA tombol Unduh Rekap.
-  // Jangan sampai tombol Impor CSV ikut dinonaktifkan.
-  const headerButtons = document.querySelectorAll(
-    ".page-header-actions button"
+  // FIX ADM-01E: Unduh rekap dari database aktual.
+  const exportButton = Array.from(
+    document.querySelectorAll(".page-header-actions button")
+  ).find((button) =>
+    button.textContent.includes("Unduh Rekap")
   );
 
-  headerButtons.forEach((button) => {
-    if (button.textContent.includes("Unduh Rekap")) {
-      button.disabled = true;
-      button.title = "Ekspor belum diintegrasikan";
-    }
-  });
+  if (exportButton) {
+    exportButton.disabled = false;
+    exportButton.title = "Unduh rekap pengguna dalam format Excel";
+
+    exportButton.onclick = async () => {
+      if (exportButton.disabled) return;
+
+      const originalHTML = exportButton.innerHTML;
+      exportButton.disabled = true;
+      exportButton.textContent = "Memproses...";
+
+      try {
+        if (
+          typeof EOfficeAPI === "undefined" ||
+          !EOfficeAPI.config?.LIVE ||
+          typeof EOfficeAPI.createExport !== "function"
+        ) {
+          throw new Error("API export belum tersedia.");
+        }
+
+        const result = await EOfficeAPI.createExport({
+          jenis: "pengguna",
+          format: "XLSX"
+        });
+
+        showMessage(
+          "Rekap pengguna berhasil diproses: " +
+          result.filename,
+          false
+        );
+
+      } catch (error) {
+        console.error("Unduh rekap gagal:", error);
+
+        showMessage(
+          "Gagal mengunduh rekap: " + error.message,
+          true
+        );
+
+        alert("Gagal mengunduh rekap: " + error.message);
+
+      } finally {
+        exportButton.disabled = false;
+        exportButton.innerHTML = originalHTML;
+      }
+    };
+  }
 
   // Pastikan tombol Import bisa digunakan.
   const importButton = document.getElementById(

@@ -4,16 +4,10 @@
    + settings/logout ke #ks-sidebar.
    ============================================ */
 
-import { checkAuth } from "../auth.js";
+import { checkAuth, logoutSession } from "../auth.js";
 
-/* Halaman kepala-seksi wajib sesi role "kepala-seksi".
-   Halaman tertentu bisa memasang window.KS_SKIP_AUTH = true
-   (mis. Pengaturan) agar guard dilewati untuk demo. */
-if (window.KS_SKIP_AUTH) {
-  // lewati guard
-} else {
-  checkAuth("kepala-seksi");
-}
+/* Client-side navigation guard; API authorization remains server-side. */
+checkAuth("kepala-seksi");
 
 /* ===== Konfigurasi menu (flat, tanpa grouping) ===== */
 export const KS_MENU = [
@@ -34,9 +28,9 @@ export const KS_MENU = [
 
 /* Data user sidebar */
 const KS_USER = {
-  nama: "Alex Rivera",
+  nama: "Memuat profil...",
   role: "Kepala Seksi",
-  inisial: "AR"
+  inisial: "?"
 };
 
 /* ===== Ikon SVG inline ===== */
@@ -116,7 +110,7 @@ function renderSidebar() {
 
     <!-- Settings & logout -->
     <div class="ks-bottom">
-      <a href="#" class="ks-bottom-link">${ICONS.settings}<span>Settings</span></a>
+      <a href="/kepala-seksi/pengaturan" class="ks-bottom-link">${ICONS.settings}<span>Pengaturan</span></a>
       <a href="#" class="ks-bottom-link ks-bottom-link--logout" id="ks-logout">${ICONS.logout}<span>Logout</span></a>
     </div>
   `;
@@ -144,9 +138,21 @@ document.addEventListener("click", (event) => {
 document.addEventListener("click", (event) => {
   if (!event.target.closest("#ks-logout")) return;
   event.preventDefault();
-  window.sessionStorage.clear();
-  window.localStorage.removeItem("eoffice_session"); // hapus juga sesi "tetap masuk"
-  window.location.href = "/login";
+  void logoutSession();
 });
 
 renderSidebar();
+
+async function loadSidebarIdentity() {
+  const name = document.querySelector("#ks-sidebar .ks-user-name");
+  const avatar = document.querySelector("#ks-sidebar .ks-avatar");
+  if (!name || !avatar) return;
+  try {
+    if (!window.EOfficeAPI?.config?.LIVE) throw new Error();
+    const r = await EOfficeAPI.getProfil();
+    if (r?.status !== true || r.data?.role !== "kepala_seksi" || !r.data.nama) throw new Error();
+    name.textContent = r.data.nama;
+    avatar.textContent = r.data.nama.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
+  } catch (_) { name.textContent = "Profil tidak tersedia"; avatar.textContent = "?"; }
+}
+void loadSidebarIdentity();

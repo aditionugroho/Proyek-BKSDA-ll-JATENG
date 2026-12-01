@@ -119,14 +119,14 @@ class AutoBackup extends BaseCommand
 
             log_message(
                 'error',
-                'Backup otomatis gagal: '
-                . $e->getMessage()
+                'Backup otomatis gagal.'
             );
 
             CLI::error(
-                'Backup otomatis gagal: '
-                . $e->getMessage()
+                'Backup otomatis gagal.'
             );
+            return EXIT_ERROR;
         }
+        return EXIT_SUCCESS;
     }
 }

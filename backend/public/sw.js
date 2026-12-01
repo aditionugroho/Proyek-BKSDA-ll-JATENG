@@ -1,34 +1,31 @@
 /* ============================================
    SERVICE WORKER — E-Office SKSDA
-   Strategi network-first: selalu ambil versi
-   terbaru dari server (aman saat pengembangan);
-   cache hanya dipakai saat offline.
+   Policy v2: no service worker caching.
+
+   Preserve registration while removing legacy
+   E-Office Cache Storage during activation.
+
+   No fetch interception or offline fallback.
    ============================================ */
 
-const CACHE_NAME = "eoffice-sksda-v1";
+"use strict";
 
-self.addEventListener("install", () => {
-  self.skipWaiting();
+const LEGACY_CACHE_NAME = "eoffice-sksda-v1";
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
-  );
-  self.clients.claim();
-});
+    (async () => {
+      await caches.delete(LEGACY_CACHE_NAME);
 
-self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  event.respondWith(
-    fetch(event.request)
-      .then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
-        return res;
-      })
-      .catch(() => caches.match(event.request))
+      if (await caches.has(LEGACY_CACHE_NAME)) {
+        throw new Error("Legacy E-Office cache cleanup incomplete.");
+      }
+
+      await self.clients.claim();
+    })()
   );
 });

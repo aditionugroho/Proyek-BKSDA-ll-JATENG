@@ -33,7 +33,10 @@
 
   <!-- ===== Skrip ===== -->
   <script src="<?= base_url('assets/js/api.js') ?>"></script>
-  <script type="module" src="<?= base_url('assets/js/auth.js') ?>"></script>
+  <script type="module">
+    import { checkAuth } from "<?= base_url('assets/js/auth.js') ?>";
+    checkAuth("admin");
+  </script>
   <script type="module" src="<?= base_url('assets/js/components/sidebar-admin.js') ?>"></script>
   <script type="module" src="<?= base_url('assets/js/components/navbar-admin.js') ?>"></script>
   <?= $this->renderSection('scripts') ?>

@@ -57,6 +57,19 @@ class BackupService
         }
 
         $this->ensureBackupDirectory();
+        $real = realpath($this->backupDirectory);
+        $public = realpath(FCPATH);
+        if ($real === false || $public === false || is_link($this->backupDirectory)) {
+            throw new RuntimeException('Direktori backup tidak valid.');
+        }
+        $normalize = static fn($p) => strtolower(str_replace('\\', '/', $p));
+        if (str_starts_with($normalize($real).'/', $normalize($public).'/')) {
+            throw new RuntimeException('Direktori backup tidak boleh publik.');
+        }
+        $this->backupDirectory = $real;
+        if (DIRECTORY_SEPARATOR === '/' && (fileperms($real) & 0077) !== 0) {
+            throw new RuntimeException('Izin direktori backup tidak privat.');
+        }
     }
 
     /*
@@ -74,7 +87,7 @@ class BackupService
         if (
             !mkdir(
                 $this->backupDirectory,
-                0755,
+                0700,
                 true
             ) &&
             !is_dir($this->backupDirectory)
@@ -188,6 +201,9 @@ class BackupService
             );
         }
 
+        if (!in_array($type, ['manual', 'auto', 'pre_restore'], true)) {
+            throw new RuntimeException('Jenis backup tidak valid.');
+        }
         $safeType =
             preg_replace(
                 '/[^a-zA-Z0-9_-]/',
@@ -212,6 +228,7 @@ class BackupService
             . $safeType
             . '_'
             . date('Ymd_His')
+            . '_' . bin2hex(random_bytes(16))
             . '.sql';
 
         $filePath =
@@ -219,6 +236,19 @@ class BackupService
             . DIRECTORY_SEPARATOR
             . $filename;
 
+        $lock = fopen($this->backupDirectory . DIRECTORY_SEPARATOR . '.backup.lock', 'c');
+        if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
+            if (is_resource($lock)) fclose($lock);
+            throw new RuntimeException('Backup sedang berjalan.');
+        }
+        $temp = $filePath . '.part';
+        try {
+        $handle = fopen($temp, 'x');
+        if (!$handle) throw new RuntimeException('File sementara gagal dibuat.');
+        fclose($handle);
+        if (DIRECTORY_SEPARATOR === '/' && !chmod($temp, 0600)) {
+            throw new RuntimeException('Izin file backup gagal diatur.');
+        }
         $command = [
             $this->mysqldumpPath,
 
@@ -248,7 +278,7 @@ class BackupService
             '--no-tablespaces',
 
             '--result-file=' .
-                $filePath,
+                $temp,
 
             $database['database'],
         ];
@@ -279,87 +309,30 @@ class BackupService
             }
         }
 
-        $descriptorSpec = [
-            0 => [
-                'pipe',
-                'r',
-            ],
-
-            1 => [
-                'pipe',
-                'w',
-            ],
-
-            2 => [
-                'pipe',
-                'w',
-            ],
-        ];
-
-        $process =
-            proc_open(
-                $command,
-                $descriptorSpec,
-                $pipes,
-                null,
-                $this->getProcessEnvironment(
-                    $database['password']
-                )
-            );
-
-        if (!is_resource($process)) {
-            throw new RuntimeException(
-                'Gagal menjalankan proses backup.'
-            );
+        $null = DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null';
+        $process = proc_open($command, [0 => ['file', $null, 'r'], 1 => ['file', $null, 'w'], 2 => ['file', $null, 'w']], $pipes, null, $this->getProcessEnvironment($database['password']), ['bypass_shell' => true]);
+        if (!is_resource($process)) throw new RuntimeException('Proses backup gagal dimulai.');
+        $deadline = hrtime(true) + 300 * 1000000000;
+        $exitCode = -1;
+        try {
+            do {
+                $status = proc_get_status($process);
+                if (!$status['running']) { $exitCode = $status['exitcode']; break; }
+                if (hrtime(true) >= $deadline) {
+                    proc_terminate($process, 9);
+                    throw new RuntimeException('Proses backup melewati batas waktu.');
+                }
+                usleep(100000);
+            } while (true);
+        } finally { proc_close($process); }
+        clearstatcache(true, $temp);
+        if ($exitCode !== 0 || !is_file($temp) || is_link($temp) || filesize($temp) <= 0) {
+            throw new RuntimeException('Backup database gagal atau kosong.');
         }
-
-        fclose($pipes[0]);
-
-        $stdout =
-            stream_get_contents(
-                $pipes[1]
-            );
-
-        fclose($pipes[1]);
-
-        $stderr =
-            stream_get_contents(
-                $pipes[2]
-            );
-
-        fclose($pipes[2]);
-
-        $exitCode =
-            proc_close($process);
-
-        if ($exitCode !== 0) {
-
-            if (is_file($filePath)) {
-                @unlink($filePath);
-            }
-
-            throw new RuntimeException(
-                'Backup database gagal. '
-                . trim(
-                    $stderr !== ''
-                        ? $stderr
-                        : $stdout
-                )
-            );
+        if (file_exists($filePath) || !rename($temp, $filePath)) {
+            throw new RuntimeException('Publikasi backup gagal.');
         }
-
-        if (
-            !is_file($filePath) ||
-            filesize($filePath) === 0
-        ) {
-            throw new RuntimeException(
-                'File backup tidak berhasil dibuat.'
-            );
-        }
-
-        $deletedFiles =
-            $this->cleanupOldBackups();
-
+        $deletedFiles = $type === 'auto' ? $this->cleanupOldBackups() : [];
         return [
             'filename' =>
                 $filename,
@@ -382,6 +355,11 @@ class BackupService
             'deleted_old_backups' =>
                 $deletedFiles,
         ];
+        } finally {
+            if (is_file($temp) && !is_link($temp)) @unlink($temp);
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
     }
 
     /*
@@ -400,16 +378,15 @@ class BackupService
             );
 
         if ($files === false) {
-            return [];
+            throw new RuntimeException('Daftar backup tidak dapat dibaca.');
         }
 
         $result = [];
 
         foreach ($files as $file) {
 
-            if (!is_file($file)) {
-                continue;
-            }
+            try { $file = $this->getBackupPath(basename($file)); }
+            catch (RuntimeException $e) { continue; }
 
             $result[] = [
                 'filename' =>
@@ -451,32 +428,15 @@ class BackupService
     public function getBackupPath(
         string $filename
     ): string {
-        $filename =
-            basename($filename);
-
-        if (
-            !preg_match(
-                '/^[a-zA-Z0-9._-]+\.sql$/',
-                $filename
-            )
-        ) {
-            throw new RuntimeException(
-                'Nama file backup tidak valid.'
-            );
+        if (!preg_match('/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.sql$/D', $filename)) {
+            throw new RuntimeException('Nama file backup tidak valid.');
         }
-
-        $path =
-            $this->backupDirectory
-            . DIRECTORY_SEPARATOR
-            . $filename;
-
-        if (!is_file($path)) {
-            throw new RuntimeException(
-                'File backup tidak ditemukan.'
-            );
+        $path = $this->backupDirectory . DIRECTORY_SEPARATOR . $filename;
+        $real = realpath($path);
+        if ($real === false || is_link($path) || dirname($real) !== $this->backupDirectory || !is_file($real) || !is_readable($real) || filesize($real) <= 0) {
+            throw new RuntimeException('File backup tidak valid.');
         }
-
-        return $path;
+        return $real;
     }
 
     /*
@@ -485,116 +445,9 @@ class BackupService
     |--------------------------------------------------------------------------
     */
 
-    public function restore(
-        string $filePath
-    ): void {
-        if (!is_file($filePath)) {
-            throw new RuntimeException(
-                'File restore tidak ditemukan.'
-            );
-        }
-
-        if (
-            strtolower(
-                pathinfo(
-                    $filePath,
-                    PATHINFO_EXTENSION
-                )
-            ) !== 'sql'
-        ) {
-            throw new RuntimeException(
-                'File restore harus berformat .sql.'
-            );
-        }
-
-        $database =
-            $this->getDatabaseInfo();
-
-        $command = [
-            $this->mysqlPath,
-
-            '--host=' .
-                $database['host'],
-
-            '--port=' .
-                $database['port'],
-
-            '--user=' .
-                $database['username'],
-
-            '--protocol=TCP',
-
-            '--default-character-set=utf8mb4',
-
-            $database['database'],
-        ];
-
-        /*
-         * File SQL langsung menjadi STDIN mysql.
-         */
-
-        $descriptorSpec = [
-            0 => [
-                'file',
-                $filePath,
-                'r',
-            ],
-
-            1 => [
-                'pipe',
-                'w',
-            ],
-
-            2 => [
-                'pipe',
-                'w',
-            ],
-        ];
-
-        $process =
-            proc_open(
-                $command,
-                $descriptorSpec,
-                $pipes,
-                null,
-                $this->getProcessEnvironment(
-                    $database['password']
-                )
-            );
-
-        if (!is_resource($process)) {
-            throw new RuntimeException(
-                'Gagal menjalankan proses restore.'
-            );
-        }
-
-        $stdout =
-            stream_get_contents(
-                $pipes[1]
-            );
-
-        fclose($pipes[1]);
-
-        $stderr =
-            stream_get_contents(
-                $pipes[2]
-            );
-
-        fclose($pipes[2]);
-
-        $exitCode =
-            proc_close($process);
-
-        if ($exitCode !== 0) {
-            throw new RuntimeException(
-                'Restore database gagal. '
-                . trim(
-                    $stderr !== ''
-                        ? $stderr
-                        : $stdout
-                )
-            );
-        }
+    public function restore(string $filePath): void
+    {
+        throw new RuntimeException('Restore dinonaktifkan.');
     }
 
     /*
@@ -603,63 +456,26 @@ class BackupService
     |--------------------------------------------------------------------------
     */
 
-    public function cleanupOldBackups(): array
+    private function cleanupOldBackups(): array
     {
-    $files = glob(
-        $this->backupDirectory
-        . DIRECTORY_SEPARATOR
-        . '*.sql'
-    );
-
-    if ($files === false) {
-        return [];
-    }
-
-    $deleted = [];
-
-    $cutoff = time() - ($this->retentionDays * 86400);
-
-    $databaseName = preg_replace(
-        '/[^a-zA-Z0-9_-]/',
-        '',
-        (string) ($this->dbConfig['database'] ?? '')
-    );
-
-    if ($databaseName === '') {
-        return [];
-    }
-
-    $pattern = '/^'
-        . preg_quote($databaseName, '/')
-        . '_(auto|manual|pre_restore)_[0-9]{8}_[0-9]{6}\.sql$/';
-
-    foreach ($files as $file) {
-        if (!is_file($file)) {
-            continue;
+        // Retention only for newly generated automatic files, under create lock.
+        if ($this->retentionDays < 1 || $this->retentionDays > 3650) return [];
+        $rows = $this->listBackups();
+        $deleted = [];
+        $db = preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($this->dbConfig['database'] ?? ''));
+        if ($db === '') return [];
+        $pattern = '/^' . preg_quote($db, '/') . '_auto_[0-9]{8}_[0-9]{6}_[a-f0-9]{32}\.sql$/D';
+        $keptAuto = false;
+        foreach ($rows as $row) {
+            if (!preg_match($pattern, $row['filename'])) continue;
+            if (!$keptAuto) { $keptAuto = true; continue; }
+            try { $path = $this->getBackupPath($row['filename']); }
+            catch (RuntimeException $e) { continue; }
+            $mtime = filemtime($path);
+            if ($mtime !== false && $mtime < time() - $this->retentionDays * 86400 && @unlink($path)) $deleted[] = $row['filename'];
         }
-
-        $filename = basename($file);
-
-        // Hanya hapus backup yang dibuat aplikasi.
-        if (!preg_match($pattern, $filename)) {
-            continue;
-        }
-
-        $modifiedAt = filemtime($file);
-
-        if (
-            $modifiedAt !== false &&
-            $modifiedAt < $cutoff
-        ) {
-            if (@unlink($file)) {
-                $deleted[] = $filename;
-            }
-        }
+        return $deleted;
     }
-
-    return $deleted;
-}
-
 
     /*
     |--------------------------------------------------------------------------

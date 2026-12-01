@@ -1525,4 +1525,53 @@ class LaporanController extends BaseController
             . '.pdf'
         );
     }
-}
+
+    /**
+     * Ringkasan bulanan berdasarkan tabel surat dan disposisi yang sudah ada.
+     * Tidak menghasilkan skor kinerja, predikat, atau aktivitas sintetis.
+     */
+    public function summary()
+    {
+        $user = $this->getCurrentUser();
+        if (!$user || !in_array($user['role'] ?? '', ['admin', 'kepala_seksi'], true)) {
+            return $this->respond(['status' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+
+        $periode = trim((string) $this->request->getGet('periode'));
+        if (!preg_match('/^(20\d{2})-(0[1-9]|1[0-2])$/', $periode)) {
+            return $this->respond(['status' => false, 'message' => 'Periode harus YYYY-MM.'], 422);
+        }
+
+        // Kepala Seksi memiliki cakupan lintas resort sesuai kebijakan akses.
+        // Tidak menggunakan users.resort_id atau parameter resort dari browser.
+        $start = $periode . '-01';
+        $end = date('Y-m-d', strtotime($start . ' +1 month'));
+
+        $incoming = $this->db->table('surat_masuk')
+            ->where('tanggal >=', $start)->where('tanggal <', $end)->countAllResults();
+        $outgoing = $this->db->table('surat_keluar')
+            ->where('tanggal >=', $start)->where('tanggal <', $end)->countAllResults();
+
+        $disposisi = $this->db->table('disposisi d')
+            ->join('surat_masuk sm', 'sm.id = d.surat_masuk_id', 'inner')
+            ->where('sm.tanggal >=', $start)->where('sm.tanggal <', $end)
+            ->countAllResults();
+
+        $labelDate = \DateTime::createFromFormat('!Y-m-d', $start);
+        return $this->respond([
+            'status' => true,
+            'message' => 'Ringkasan laporan berhasil diambil.',
+            'data' => [
+                'periode' => $periode,
+                'label' => $labelDate ? $labelDate->format('F Y') : $periode,
+                'updatedAt' => date('d M Y H:i'),
+                'stats' => [
+                    ['value' => (string) $incoming, 'label' => 'Surat Masuk', 'sub' => 'Jumlah pada periode terpilih', 'icon' => 'inbox', 'tone' => 'blue'],
+                    ['value' => (string) $outgoing, 'label' => 'Surat Keluar', 'sub' => 'Jumlah pada periode terpilih', 'icon' => 'send', 'tone' => 'blue'],
+                    ['value' => (string) $disposisi, 'label' => 'Disposisi', 'sub' => 'Jumlah terkait surat masuk pada periode', 'icon' => 'check', 'tone' => 'green'],
+                ],
+                'progress' => [],
+                'aktivitas' => [],
+            ],
+        ]);
+    }}

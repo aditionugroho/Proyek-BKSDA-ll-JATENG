@@ -146,8 +146,37 @@ Data Pengguna - E-Office SKSDA
     style="margin-top:12px;"
   ></div>
 </section>
-<?= $this->endSection() ?>
+<!-- Modal Manajemen Pengguna -->
+<div id="modal-backdrop" class="modal-backdrop">
+  <div class="modal-card"
+       role="dialog"
+       aria-modal="true"
+       aria-labelledby="modal-title">
 
+    <h2 id="modal-title" class="modal-title">
+      Konfirmasi
+    </h2>
+
+    <div id="modal-desc" class="modal-desc"></div>
+
+    <div class="modal-actions">
+
+      <button type="button"
+              id="modal-cancel"
+              class="btn btn--outline">
+        Batal
+      </button>
+
+      <button type="button"
+              id="modal-confirm"
+              class="btn btn--primary">
+        Konfirmasi
+      </button>
+
+    </div>
+  </div>
+</div>
+<?= $this->endSection() ?>
 <?= $this->section('scripts') ?>
 <script type="module" src="<?= base_url('assets/js/pages/admin-users.js') ?>"></script>
 

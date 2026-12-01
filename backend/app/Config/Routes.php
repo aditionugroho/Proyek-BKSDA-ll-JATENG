@@ -301,6 +301,50 @@ $routes->delete(
 |--------------------------------------------------------------------------
 */
 
+
+// FIX ADM-02.5 — Draft Surat Keluar Admin.
+
+$routes->group(
+    'api/surat-keluar/drafts',
+    ['filter' => 'role:admin'],
+    static function ($routes) {
+        $routes->get(
+            '',
+            'Api\SuratKeluarDraftController::index'
+        );
+
+        $routes->post(
+            '',
+            'Api\SuratKeluarDraftController::create'
+        );
+
+        $routes->get(
+            '(:num)',
+            'Api\SuratKeluarDraftController::show/$1'
+        );
+
+        $routes->patch(
+            '(:num)',
+            'Api\SuratKeluarDraftController::update/$1'
+        );
+        // FIX ADM-02.6 — lampiran draft.
+        $routes->post('(:num)/file', 'Api\SuratKeluarDraftController::uploadFile/$1');
+        $routes->get('(:num)/file', 'Api\SuratKeluarDraftController::downloadFile/$1');
+        $routes->get('(:num)/preview', 'Api\SuratKeluarDraftController::previewFile/$1');
+        $routes->delete('(:num)/file', 'Api\SuratKeluarDraftController::removeFile/$1');
+        // FIX ADM-02.7
+        $routes->post('(:num)/finalize', 'Api\SuratKeluarDraftController::finalize/$1');
+    }
+);
+
+// FIX ADM-02.3 — Daftar penandatangan Admin.
+
+$routes->get(
+    'api/surat-keluar/penandatangan',
+    'Api\SuratKeluarController::penandatangan',
+    ['filter' => 'role:admin']
+);
+
 $routes->group(
     'api/surat-keluar',
     [
@@ -722,6 +766,11 @@ $routes->group(
     ],
     static function ($routes) {
 
+        // Ringkasan laporan per bulan (data aktual, bukan mock).
+        $routes->get(
+            '',
+            'Api\LaporanController::summary'
+        );
         // Laporan Surat Masuk
         $routes->get(
             'surat-masuk',
@@ -937,6 +986,12 @@ $routes->group(
     }
 );
 
+// Ringkasan target dan realisasi ditampilkan terpisah; tidak mengasumsikan relasi indikator-kegiatan.
+$routes->get(
+    'api/target-realisasi',
+    'Api\TargetTriwulanController::summary',
+    ['filter' => 'role:admin,kepala_seksi,staf']
+);
 // ==========================================
 // E10 - Master Target Kinerja Triwulan
 // ==========================================
@@ -1094,6 +1149,9 @@ $routes->group(
         $routes->get('', 'Api\ProfilController::show');
         $routes->put('', 'Api\ProfilController::update');
         $routes->post('password', 'Api\ProfilController::changePassword');
+        $routes->get('avatar', 'Api\ProfilController::avatar');
+        $routes->post('avatar', 'Api\ProfilController::uploadAvatar');
+        $routes->delete('avatar', 'Api\ProfilController::deleteAvatar');
     }
 );
 

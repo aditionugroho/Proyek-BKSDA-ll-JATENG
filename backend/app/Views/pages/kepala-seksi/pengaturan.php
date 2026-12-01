@@ -38,39 +38,40 @@ Pengaturan - E-Office SKSDA
         </div>
 
         <div class="st-photo-row">
-          <span class="st-avatar" id="st-avatar">AR</span>
+          <span class="st-avatar" id="st-avatar">?</span>
           <div>
             <p class="st-photo-label">Ubah foto</p>
-            <p class="st-photo-hint">JPG atau PNG. Maksimal 2 MB.</p>
+            <p class="st-photo-hint">JPG, PNG atau WebP. Maksimal 2 MB.</p>
             <label class="st-photo-btn" for="st-photo-input">Pilih Foto</label>
-            <input type="file" id="st-photo-input" accept="image/jpeg,image/png" hidden />
+            <input type="file" id="st-photo-input" accept="image/jpeg,image/png,image/webp" hidden />
           </div>
         </div>
 
+        <p id="st-status" role="status">Memuat profil...</p>
         <div class="st-form-grid">
           <div class="st-field">
             <label class="st-label" for="st-nama">Nama lengkap</label>
-            <input type="text" id="st-nama" value="Alex Rivera" autocomplete="name" />
+            <input type="text" id="st-nama" value="" autocomplete="name" />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-username">Nama pengguna</label>
-            <input type="text" id="st-username" value="alex.rivera" autocomplete="username" />
+            <input type="text" id="st-username" readonly value="" autocomplete="username" />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-email">Email</label>
-            <input type="email" id="st-email" value="alex.rivera@example.com" autocomplete="email" />
+            <input type="email" id="st-email" value="" autocomplete="email" />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-telepon">Nomor telepon</label>
-            <input type="tel" id="st-telepon" value="Belum ditambahkan" autocomplete="tel" />
+            <input type="tel" id="st-telepon" value="" autocomplete="tel" />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-peran">Peran</label>
-            <input type="text" id="st-peran" value="Kepala Seksi" disabled />
+            <input type="text" id="st-peran" value="" disabled />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-unit">Unit kerja</label>
-            <input type="text" id="st-unit" value="SKSDA Wilayah II Pemalang" disabled />
+            <input type="text" id="st-unit" value="" disabled />
           </div>
         </div>
 
@@ -100,7 +101,7 @@ Pengaturan - E-Office SKSDA
         <div class="st-field">
           <label class="st-label" for="st-pw-konfirmasi">Konfirmasi kata sandi baru</label>
           <input type="password" id="st-pw-konfirmasi" placeholder="Ulangi kata sandi baru" autocomplete="new-password" />
-          <p class="st-hint">Gunakan minimal 8 karakter dengan kombinasi huruf besar, huruf kecil, dan angka.</p>
+          <p class="st-hint">Gunakan 8–72 byte. Setelah perubahan, login ulang diperlukan.</p>
           <p class="st-error" id="st-pw-error" hidden></p>
         </div>
 
@@ -133,32 +134,32 @@ Pengaturan - E-Office SKSDA
                 <p class="st-notif-name">Surat dan disposisi</p>
                 <p class="st-notif-desc">Surat masuk baru serta disposisi yang ditujukan kepada Anda.</p>
               </td>
-              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" data-pref="surat-aplikasi" checked /><span class="st-slider"></span></label></td>
-              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" data-pref="surat-email" checked /><span class="st-slider"></span></label></td>
+              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" disabled data-pref="surat-aplikasi" /><span class="st-slider"></span></label></td>
+              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" disabled data-pref="surat-email" /><span class="st-slider"></span></label></td>
             </tr>
             <tr>
               <td>
                 <p class="st-notif-name">Persetujuan dan review</p>
                 <p class="st-notif-desc">Surat dan laporan yang membutuhkan persetujuan atau review Anda.</p>
               </td>
-              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" data-pref="persetujuan-aplikasi" checked /><span class="st-slider"></span></label></td>
-              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" data-pref="persetujuan-email" /><span class="st-slider"></span></label></td>
+              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" disabled data-pref="persetujuan-aplikasi" /><span class="st-slider"></span></label></td>
+              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" disabled data-pref="persetujuan-email" /><span class="st-slider"></span></label></td>
             </tr>
             <tr>
               <td>
                 <p class="st-notif-name">Tugas seksi dan tenggat waktu</p>
                 <p class="st-notif-desc">Penugasan, pembaruan progres, dan pengingat batas waktu tugas.</p>
               </td>
-              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" data-pref="tugas-aplikasi" checked /><span class="st-slider"></span></label></td>
-              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" data-pref="tugas-email" /><span class="st-slider"></span></label></td>
+              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" disabled data-pref="tugas-aplikasi" /><span class="st-slider"></span></label></td>
+              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" disabled data-pref="tugas-email" /><span class="st-slider"></span></label></td>
             </tr>
             <tr>
               <td>
                 <p class="st-notif-name">Jadwal kegiatan</p>
                 <p class="st-notif-desc">Undangan, perubahan jadwal, dan pengingat kegiatan seksi.</p>
               </td>
-              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" data-pref="jadwal-aplikasi" checked /><span class="st-slider"></span></label></td>
-              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" data-pref="jadwal-email" checked /><span class="st-slider"></span></label></td>
+              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" disabled data-pref="jadwal-aplikasi" /><span class="st-slider"></span></label></td>
+              <td class="st-col-toggle"><label class="st-switch"><input type="checkbox" disabled data-pref="jadwal-email" /><span class="st-slider"></span></label></td>
             </tr>
           </tbody>
         </table>
@@ -167,7 +168,7 @@ Pengaturan - E-Office SKSDA
       <div class="st-notif-foot">
         <p class="st-note">
           <svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          Perubahan berlaku untuk akun Anda saja.
+          Preferensi notifikasi belum didukung backend. Tombol Simpan hanya menyimpan profil.
         </p>
         <div class="st-notif-actions">
           <button type="button" class="st-btn st-btn--outline" id="st-btn-batal">Batal</button>
@@ -178,7 +179,6 @@ Pengaturan - E-Office SKSDA
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script>window.KS_SKIP_AUTH = true;</script>
 
 <script type="module" src="<?= base_url('assets/js/pages/ks-pengaturan.js') ?>"></script>
 <?= $this->endSection() ?>

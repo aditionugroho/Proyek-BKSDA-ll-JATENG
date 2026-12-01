@@ -387,7 +387,7 @@ Tambah Pengguna Baru - E-Office SKSDA
       if (!/image\/(jpeg|png)/.test(file.type)) return err();
       if (file.size > 2 * 1024 * 1024) return err();
       const reader = new FileReader();
-      reader.onload = (e) => { $("tp-avatar").innerHTML = '<img src="<?= base_url('assets/js/' + e.target.result + '') ?>" alt="Foto">'; };
+      reader.onload = (e) => { $("tp-avatar").innerHTML = '<img src="' + e.target.result + '" alt="Foto">'; };
       reader.readAsDataURL(file);
     });
     $("tp-photo-reset").addEventListener("click", function() {

@@ -338,6 +338,41 @@ class LaporanPatroliController extends BaseController
      *
      * Membuat laporan patroli baru.
      */
+    private static function validTanggal($value): bool
+    {
+        if (!is_string($value) || !preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D', $value, $m)) return false;
+        return (int)$m[1] >= 1000 && checkdate((int)$m[2], (int)$m[3], (int)$m[1]);
+    }
+
+    private static function validPayload($lokasi, $keterangan): bool
+    {
+        return ($lokasi === null || (is_string($lokasi) && preg_match('/^.{0,255}$/usD', $lokasi) === 1))
+            && is_string($keterangan) && trim($keterangan) !== ''
+            && strlen($keterangan) <= 65535 && preg_match('//u', $keterangan) === 1;
+    }
+
+    private static function sameReportScope(array $row, $userId, $resortId): bool
+    {
+        return (int)$row['user_id'] === (int)$userId
+            && ($row['resort_id'] === null ? $resortId === null : ($resortId !== null && (int)$row['resort_id'] === (int)$resortId));
+    }
+
+    private static function validFoto($path, $mime): bool
+    {
+        if (!is_string($path) || !is_file($path) || !is_readable($path)) return false;
+        $size = filesize($path);
+        if (!$size || $size > 5 * 1024 * 1024) return false;
+        $type = ['image/jpeg' => IMAGETYPE_JPEG, 'image/png' => IMAGETYPE_PNG][$mime] ?? null;
+        if ($type === null || !class_exists(\finfo::class)) return false;
+        if ((new \finfo(FILEINFO_MIME_TYPE))->file($path) !== $mime) return false;
+        $info = @getimagesize($path);
+        if (!$info || $info[2] !== $type || $info[0] < 1 || $info[1] < 1 || $info[0] > 8192 || $info[1] > 8192 || $info[0] * $info[1] > 24000000) return false;
+        $bytes = file_get_contents($path);
+        if (!is_string($bytes)) return false;
+        if ($type === IMAGETYPE_JPEG) return str_starts_with($bytes, "\xFF\xD8\xFF") && str_ends_with($bytes, "\xFF\xD9");
+        return str_starts_with($bytes, "\x89PNG\r\n\x1a\n") && str_ends_with($bytes, "\x00\x00\x00\x00IEND\xAE\x42\x60\x82");
+    }
+
     public function create()
     {
         $userId = $this->getCurrentUserId();
@@ -362,12 +397,19 @@ class LaporanPatroliController extends BaseController
 
         if (
             !is_string($tanggal) ||
-            !preg_match('/^\d{4}-\d{2}-\d{2}$/', $tanggal)
+            !self::validTanggal($tanggal)
         ) {
             return $this->respond([
                 'status' => false,
                 'message' => 'Tanggal patroli harus berformat YYYY-MM-DD.',
             ], 422);
+        }
+
+        $lokasi = $input['lokasi'] ?? null;
+        $keterangan = $input['keterangan'] ?? null;
+        if (!self::validPayload($lokasi, $keterangan)) {
+            return $this->respond(['status' => false,
+                'message' => 'Lokasi atau keterangan tidak valid.'], 422);
         }
 
                 // Ambil data pengguna yang sedang login.
@@ -456,7 +498,7 @@ if ($clientUuid !== null) {
         ->first();
 
     if ($existing) {
-        if ((int) $existing['user_id'] !== $userId) {
+        if (!self::sameReportScope($existing, $userId, $resortId)) {
             return $this->respond([
                 'status' => false,
                 'message' => 'client_uuid sudah digunakan.',
@@ -513,7 +555,7 @@ if ($clientUuid !== null) {
                 ->first();
 
             if ($existing) {
-                if ((int) $existing['user_id'] !== $userId) {
+                if (!self::sameReportScope($existing, $userId, $resortId)) {
                     return $this->respond([
                         'status' => false,
                         'message' => 'client_uuid sudah digunakan.',
@@ -699,6 +741,11 @@ if ($clientUuid !== null) {
                 'status' => false,
                 'message' => 'Foto harus berformat JPG atau PNG.',
             ], 422);
+        }
+
+        if (!self::validFoto($foto->getTempName(), $mime)) {
+            return $this->respond(['status' => false,
+                'message' => 'Konten atau dimensi foto tidak valid.'], 422);
         }
 
         // Menyimpan foto di folder private writable.

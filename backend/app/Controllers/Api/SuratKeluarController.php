@@ -252,6 +252,125 @@ class SuratKeluarController extends BaseController
         ]);
     }
 
+
+    // FIX ADM-02.3 — Workflow Surat Keluar.
+
+    public function penandatangan()
+    {
+        $actor = $this->currentAccessUser();
+
+        if (!$actor || $actor['role'] !== 'admin') {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Akses tidak diizinkan.',
+            ], 403);
+        }
+
+        $data = (new UserModel())
+            ->select('id, name, jabatan')
+            ->where('role', 'kepala_seksi')
+            ->where('status', 1)
+            ->where('approval_status', 'approved')
+            ->orderBy('name', 'ASC')
+            ->findAll();
+
+        return $this->respond([
+            'status' => true,
+            'message' => 'Daftar penandatangan berhasil diambil.',
+            'data' => $data,
+        ]);
+    }
+
+    private function hasWorkflowFields(array $data): bool
+    {
+        return array_key_exists('isi_surat', $data)
+            || array_key_exists('sifat_surat', $data)
+            || array_key_exists('penandatangan_id', $data)
+            || array_key_exists('penandatangan_nama', $data)
+            || array_key_exists('penandatangan_jabatan', $data);
+    }
+
+    private function validateWorkflowFields(array $data): array
+    {
+        $result = [];
+
+        if (array_key_exists('isi_surat', $data)) {
+            if (!is_string($data['isi_surat'])) {
+                throw new \InvalidArgumentException(
+                    'Isi surat harus berupa teks.'
+                );
+            }
+
+            $isi = trim($data['isi_surat']);
+
+            if ($isi === '' || mb_strlen($isi) > 100000) {
+                throw new \InvalidArgumentException(
+                    'Isi surat wajib diisi, maksimal 100.000 karakter.'
+                );
+            }
+
+            $result['isi_surat'] = $isi;
+        }
+
+        if (array_key_exists('sifat_surat', $data)) {
+            if (!is_string($data['sifat_surat'])) {
+                throw new \InvalidArgumentException(
+                    'Sifat surat tidak valid.'
+                );
+            }
+
+            $sifat = strtolower(trim($data['sifat_surat']));
+
+            if (!in_array(
+                $sifat,
+                ['biasa', 'penting', 'segera', 'rahasia'],
+                true
+            )) {
+                throw new \InvalidArgumentException(
+                    'Sifat surat tidak valid.'
+                );
+            }
+
+            $result['sifat_surat'] = $sifat;
+        }
+
+        if (array_key_exists('penandatangan_id', $data)) {
+            $rawId = $data['penandatangan_id'];
+
+            if (
+                (!is_int($rawId) && !is_string($rawId)) ||
+                !ctype_digit((string) $rawId) ||
+                (int) $rawId < 1
+            ) {
+                throw new \InvalidArgumentException(
+                    'ID penandatangan tidak valid.'
+                );
+            }
+
+            $signerId = (int) $rawId;
+
+            $signer = (new UserModel())
+                ->select('id, name, jabatan')
+                ->where('id', $signerId)
+                ->where('role', 'kepala_seksi')
+                ->where('status', 1)
+                ->where('approval_status', 'approved')
+                ->first();
+
+            if (!$signer) {
+                throw new \InvalidArgumentException(
+                    'Penandatangan tidak aktif atau tidak berwenang.'
+                );
+            }
+
+            $result['penandatangan_id'] = $signer['id'];
+            $result['penandatangan_nama'] = $signer['name'];
+            $result['penandatangan_jabatan'] = $signer['jabatan'];
+        }
+
+        return $result;
+    }
+
     public function create()
     {
         $userId = $this->getCurrentUserId();
@@ -364,7 +483,27 @@ class SuratKeluarController extends BaseController
             return $this->respond(['status' => false, 'message' => 'Resort tidak aktif atau tidak ditemukan.'], 422);
         }
 
-        $id = $this->suratModel->insert([
+        $workflowData = [];
+
+        if ($this->hasWorkflowFields($data)) {
+            if ($actor['role'] !== 'admin') {
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Field workflow hanya dapat diisi Admin.',
+                ], 403);
+            }
+
+            try {
+                $workflowData = $this->validateWorkflowFields($data);
+            } catch (\InvalidArgumentException $e) {
+                return $this->respond([
+                    'status' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+        }
+
+        $id = $this->suratModel->insert(array_merge([
             'created_by' => $userId,
             'resort_id' => $chosenResortId,
             'no_agenda' => $noAgenda,
@@ -377,7 +516,7 @@ class SuratKeluarController extends BaseController
                     ? $klasifikasi
                     : null,
             'file_path' => null,
-        ], true);
+        ], $workflowData), true);
 
         if (!$id) {
             return $this->respond([
@@ -484,6 +623,29 @@ class SuratKeluarController extends BaseController
                 trim($data[$field]);
         }
 
+        if ($this->hasWorkflowFields($data)) {
+            $actor = $this->currentAccessUser();
+
+            if (!$actor || $actor['role'] !== 'admin') {
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Field workflow hanya dapat diubah Admin.',
+                ], 403);
+            }
+
+            try {
+                $updateData = array_merge(
+                    $updateData,
+                    $this->validateWorkflowFields($data)
+                );
+            } catch (\InvalidArgumentException $e) {
+                return $this->respond([
+                    'status' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+        }
+
         if (!$updateData) {
             return $this->respond([
                 'status' => false,
@@ -566,10 +728,15 @@ class SuratKeluarController extends BaseController
                 null;
         }
 
-        $this->suratModel->update(
+        if (!$this->suratModel->update(
             $id,
             $updateData
-        );
+        )) {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Gagal memperbarui surat keluar.',
+            ], 500);
+        }
 
         $this->logActivity(
             'update',

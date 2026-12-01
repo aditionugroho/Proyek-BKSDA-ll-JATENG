@@ -1,7 +1,7 @@
 /* ============================================
    PROFIL ADMIN (READ-ONLY) — E-Office SKSDA
-   Data dibaca dari shared constant
-   assets/js/data/admin-profile.js
+   Data dibaca dari API profil
+
    ============================================ */
 
 /* Profil Admin dari API pengguna yang sedang login. */
@@ -74,11 +74,12 @@ async function loadProfil() {
 
   return {
     nama: display(p.nama),
+    avatarAvailable: p.avatar_available === true,
     jabatan: display(p.jabatan),
     statusPill: Number(p.status) === 1 ? "Aktif" : "Nonaktif",
     roleOtoritas: "Administrator",
-    terakhirLogin: "Belum tersedia",
-    terakhirDiperbarui: "Belum tersedia",
+    terakhirLogin: display(p.last_login),
+    terakhirDiperbarui: display(p.updated_at),
     meta,
     info: [
       { label: "ID Pengguna", value: display(p.id), mono: true },
@@ -89,9 +90,18 @@ async function loadProfil() {
       { label: "Nomor WhatsApp", value: display(p.telepon) },
       { label: "Status Akun", value: Number(p.status) === 1 ? "Aktif" : "Nonaktif" }
     ],
-    akses: [],
-    aktivitas: [],
-    loginInfo: []
+    akses: ["Role terautentikasi: Administrator (rincian izin belum tersedia)"],
+    aktivitas: p.admin_details_available === true && Array.isArray(p.recent_activities)
+      ? p.recent_activities.slice(0, 10).map(a => ({
+          icon: "checkCircle", tone: "blue",
+          title: display(a.aktivitas), time: display(a.created_at),
+          detail: display(a.modul), badge: { tone: "blue", text: "Tercatat" }
+        })) : [],
+    loginInfo: p.admin_details_available === true && Array.isArray(p.recent_logins)
+      ? p.recent_logins.slice(0, 5).flatMap((row, i) => [
+          { label: "Login #" + (i + 1), value: display(row.login_at) },
+          { label: "Logout #" + (i + 1), value: row.logout_at ? display(row.logout_at) : "Belum tercatat" }
+        ]) : []
   };
 }
 
@@ -120,7 +130,7 @@ function renderHero() {
 
   document.getElementById("profil-hero").innerHTML = `
     <div class="hero-left">
-      <span class="hero-avatar">
+      <span class="hero-avatar" id="admin-profile-avatar">
         ${ICONS.shield}
         <span class="hero-avatar-check" aria-hidden="true">${ICONS.check}</span>
       </span>
@@ -143,6 +153,27 @@ function renderHero() {
         <p class="hero-box-value hero-box-value--dark">${PROFILE.terakhirLogin}</p>
       </div>
     </div>`;
+}
+
+async function applyAdminProfileAvatar() {
+  const host = document.getElementById("admin-profile-avatar");
+  if (!host || !PROFILE?.avatarAvailable ||
+      typeof EOfficeAPI.getAvatar !== "function") return;
+
+  try {
+    const blob = await EOfficeAPI.getAvatar();
+    const url = URL.createObjectURL(blob);
+    const image = document.createElement("img");
+    image.src = url;
+    image.alt = "Foto profil Administrator";
+    image.className = "hero-profile-image";
+    image.addEventListener("error", () => URL.revokeObjectURL(url), { once: true });
+    host.prepend(image);
+    host.querySelector("svg")?.remove();
+    window.addEventListener("pagehide", () => URL.revokeObjectURL(url), { once: true });
+  } catch {
+    // Ikon fallback tetap tampil jika foto tidak dapat dimuat.
+  }
 }
 
 /* ===== RENDER: grid informasi akun ===== */
@@ -234,7 +265,7 @@ async function init() {
   try {
     PROFILE = await loadProfil();
   } catch (error) {
-    console.error("Gagal memuat Profil Admin:", error);
+    console.error("Gagal memuat Profil Admin.");
     PROFILE = emptyProfile();
   }
 
@@ -247,6 +278,122 @@ async function init() {
   renderAkses();
   renderAktivitas();
   renderLogin();
+  void applyAdminProfileAvatar();
 }
 
 init();
+
+
+/* ADM08-B: Administrator password change */
+(() => {
+  const open = document.getElementById("adm08-password-open");
+  const dialog = document.getElementById("adm08-password-dialog");
+  const form = document.getElementById("adm08-password-form");
+  const cancel = document.getElementById("adm08-password-cancel");
+  const submit = document.getElementById("adm08-password-submit");
+  const message = document.getElementById("adm08-password-message");
+
+  if (!open || !dialog || !form || !cancel || !submit || !message) return;
+
+  let busy = false;
+  let changed = false;
+
+  const notify = (text, success = false) => {
+    message.textContent = text;
+    message.style.color = success ? "#15803d" : "#b91c1c";
+  };
+
+  open.addEventListener("click", () => {
+    if (busy || changed) return;
+    form.reset();
+    message.textContent = "";
+    dialog.showModal();
+  });
+
+  cancel.addEventListener("click", () => {
+    if (!busy) dialog.close();
+  });
+
+  dialog.addEventListener("cancel", (event) => {
+    if (busy) event.preventDefault();
+  });
+
+  dialog.addEventListener("close", () => {
+    form.reset();
+    message.textContent = "";
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (busy || changed) return;
+
+    const oldPassword = form.elements.oldPassword.value;
+    const newPassword = form.elements.newPassword.value;
+    const confirmation = form.elements.confirmPassword.value;
+    const length = new TextEncoder().encode(newPassword).length;
+
+    if (!oldPassword || length < 8 || length > 72 ||
+        newPassword.includes("\u0000")) {
+      notify("Password baru harus 8-72 byte dan valid.");
+      return;
+    }
+
+    if (newPassword !== confirmation) {
+      notify("Konfirmasi password tidak sesuai.");
+      return;
+    }
+
+    if (oldPassword === newPassword) {
+      notify("Password baru harus berbeda.");
+      return;
+    }
+
+    if (!window.EOfficeAPI?.config?.LIVE ||
+        typeof EOfficeAPI.gantiKataSandi !== "function") {
+      notify("Layanan perubahan password tidak tersedia.");
+      return;
+    }
+
+    if (!window.confirm("Ubah password dan akhiri seluruh sesi login?")) return;
+
+    busy = true;
+    submit.disabled = true;
+    cancel.disabled = true;
+    submit.textContent = "Memproses...";
+    message.textContent = "";
+
+    try {
+      const result = await EOfficeAPI.gantiKataSandi(
+        oldPassword, newPassword
+      );
+
+      if (result?.status !== true) {
+        notify(result?.message || "Password belum berhasil diubah.");
+        return;
+      }
+
+      changed = true;
+      form.reset();
+
+      for (const name of ["sessionStorage", "localStorage"]) {
+        try {
+          window[name].removeItem("eoffice_token");
+          window[name].removeItem("eoffice_session");
+        } catch (_) {
+          // Backend has already revoked the authentication tokens.
+        }
+      }
+
+      notify("Password berhasil diubah. Silakan login kembali.", true);
+      window.location.replace("/login");
+
+    } catch (_) {
+      notify("Perubahan belum terkonfirmasi. Jangan langsung mengulang. Periksa sesi login.");
+    } finally {
+      busy = false;
+      submit.disabled = changed;
+      cancel.disabled = changed;
+      submit.textContent = "Simpan Password";
+    }
+  });
+})();

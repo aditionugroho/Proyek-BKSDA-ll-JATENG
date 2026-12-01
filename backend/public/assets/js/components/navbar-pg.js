@@ -1,3 +1,5 @@
+import { logoutSession } from "../auth.js";
+
 /* ============================================
    NAVBAR PEGAWAI â€” E-Office SKSDA
    Brand "SKSDA e-Office" + search + bell/gear/
@@ -65,25 +67,32 @@ renderPgNavbar();
 document.addEventListener("click", (event) => {
   if (!event.target.closest("#pg-nav-logout")) return;
   event.preventDefault();
-  (async () => {
-    try {
-      if (typeof EOfficeAPI !== "undefined" && EOfficeAPI.logout) {
-        await EOfficeAPI.logout();
-      }
-    } catch (_) {
-      /* abaikan */
-    }
-    window.sessionStorage.clear();
-    window.localStorage.removeItem("eoffice_token");
-    window.localStorage.removeItem("eoffice_session");
-    window.sessionStorage.removeItem("eoffice_session");
-    window.location.href = "/login";
-  })();
+  void logoutSession();
 });
 
 /* Badge jumlah notifikasi belum dibaca */
-import { pasangBadgeNotif } from "../utils/notif-mock.js";
-pasangBadgeNotif("pegawai", document.getElementById("pg-notif-badge"));
+let badgeGeneration = 0;
+async function refreshBadge() {
+  const generation = ++badgeGeneration;
+  const badge = document.getElementById("pg-notif-badge");
+  if (!badge) return;
+  const dot = badge.parentElement.querySelector(".pg-icon-dot");
+  if (dot) dot.hidden = true;
+  badge.style.display = "none";
+  try {
+    if (!window.EOfficeAPI?.config?.LIVE) return;
+    const response = await EOfficeAPI.getNotifikasiAdminUnreadCount();
+    const rawCount = response?.data?.unread_count;
+    const count = typeof rawCount === "number" || (typeof rawCount === "string" && /^\d+$/.test(rawCount)) ? Number(rawCount) : NaN;
+    if (response?.status !== true || !Number.isSafeInteger(count) || count < 0) throw new Error("Invalid unread count");
+    if (generation !== badgeGeneration) return;
+    badge.title = "";
+    badge.textContent = String(count);
+    badge.style.display = count > 0 ? "block" : "none";
+  } catch { if (generation === badgeGeneration) badge.title = "Jumlah notifikasi tidak tersedia"; }
+}
+window.addEventListener("pg-notif-refresh", refreshBadge);
+void refreshBadge();
 
 /* Pencarian global: Enter â†’ halaman hasil pencarian */
 const pgSearch = document.querySelector("#pg-navbar input[type='search']");

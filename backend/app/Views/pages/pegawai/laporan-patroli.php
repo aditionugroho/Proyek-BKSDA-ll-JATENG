@@ -90,6 +90,10 @@ Laporan Patroli - E-Office SKSDA
         </table>
       </div>
     </section>
+    <dialog id="pt-lightbox" aria-label="Foto patroli" style="max-width:90vw;max-height:90vh;padding:1rem;border:0;border-radius:8px;">
+      <button type="button" id="pt-lightbox-close" aria-label="Tutup foto">Tutup</button>
+      <img id="pt-lightbox-img" alt="Foto patroli" style="display:block;max-width:80vw;max-height:75vh;object-fit:contain;" />
+    </dialog>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>

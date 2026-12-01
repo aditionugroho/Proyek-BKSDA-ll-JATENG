@@ -53,7 +53,7 @@ Form Surat Masuk - E-Office SKSDA
             <label class="form-label" for="nomor-agenda">Nomor Agenda <span class="req">*</span></label>
             <div class="input-wrap has-icon">
               <span class="input-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg></span>
-              <input type="text" id="nomor-agenda" name="nomor-agenda" required />
+              <input type="text" id="nomor-agenda" name="nomor-agenda" required maxlength="50" />
             </div>
             <p class="form-hint">Nomor urut pencatatan agenda balai.</p>
           </div>
@@ -63,7 +63,7 @@ Form Surat Masuk - E-Office SKSDA
             <label class="form-label" for="nomor-surat">Nomor Surat <span class="req">*</span></label>
             <div class="input-wrap has-icon">
               <span class="input-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg></span>
-              <input type="text" id="nomor-surat" name="nomor-surat" placeholder="Masukkan nomor surat" />
+              <input type="text" id="nomor-surat" name="nomor-surat" placeholder="Masukkan nomor surat" maxlength="100" required />
             </div>
             <p class="form-hint">Sesuai dengan kepala surat pengirim eksternal.</p>
             <p class="form-error" id="nomor-surat-error" hidden>Wajib diisi</p>
@@ -86,7 +86,7 @@ Form Surat Masuk - E-Office SKSDA
           <div class="form-field">
             <label class="form-label" for="tanggal-surat">Tanggal Surat <span class="req">*</span></label>
             <div class="input-wrap">
-              <input type="date" id="tanggal-surat" name="tanggal-surat" />
+              <input type="date" id="tanggal-surat" name="tanggal-surat" required />
             </div>
             <p class="form-error" id="tanggal-surat-error" hidden>Wajib diisi</p>
           </div>
@@ -95,7 +95,7 @@ Form Surat Masuk - E-Office SKSDA
           <div class="form-field">
             <label class="form-label" for="tanggal-diterima">Tanggal Diterima <span class="req">*</span></label>
             <div class="input-wrap">
-              <input type="date" id="tanggal-diterima" name="tanggal-diterima" />
+              <input type="date" id="tanggal-diterima" name="tanggal-diterima" required />
             </div>
             <p class="form-error" id="tanggal-diterima-error" hidden>Wajib diisi</p>
           </div>
@@ -105,7 +105,7 @@ Form Surat Masuk - E-Office SKSDA
             <label class="form-label" for="asal-surat">Asal Surat <span class="req">*</span></label>
             <div class="input-wrap has-icon">
               <span class="input-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="2" width="16" height="20" rx="2"></rect><line x1="9" y1="22" x2="9" y2="18"></line><line x1="15" y1="22" x2="15" y2="18"></line><line x1="9" y1="6" x2="9" y2="10"></line><line x1="15" y1="6" x2="15" y2="10"></line><line x1="9" y1="13" x2="9" y2="13"></line><line x1="15" y1="13" x2="15" y2="13"></line></svg></span>
-              <input type="text" id="asal-surat" name="asal-surat" value="Dinas Lingkungan Hidup dan Kehutanan Prov. Jateng" />
+              <input type="text" id="asal-surat" name="asal-surat" value="Dinas Lingkungan Hidup dan Kehutanan Prov. Jateng" maxlength="255" required />
             </div>
             <p class="form-error" id="asal-surat-error" hidden>Wajib diisi</p>
           </div>
@@ -115,11 +115,11 @@ Form Surat Masuk - E-Office SKSDA
             <label class="form-label" for="sifat-surat">Sifat Surat <span class="req">*</span></label>
             <div class="input-wrap has-icon">
               <span class="input-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg></span>
-              <select id="sifat-surat" name="sifat-surat">
+              <select id="sifat-surat" name="sifat-surat" required >
                 <option value="biasa">Biasa</option>
                 <option value="penting" selected>Penting</option>
                 <option value="segera">Segera</option>
-                <option value="rahasia">Rahasia</option>
+                <option value="rahasia" disabled>Rahasia - Belum tersedia</option>
               </select>
             </div>
           </div>
@@ -128,7 +128,7 @@ Form Surat Masuk - E-Office SKSDA
           <div class="form-field span-2">
             <label class="form-label" for="perihal">Perihal <span class="req">*</span></label>
             <div class="input-wrap">
-              <textarea id="perihal" name="perihal" rows="3">Koordinasi Pengamanan Kawasan Konservasi dan Penertiban Pemanfaatan Tumbuhan dan Satwa Liar di Wilayah Kabupaten Semarang</textarea>
+              <textarea id="perihal" name="perihal" rows="3" maxlength="5000" required >Koordinasi Pengamanan Kawasan Konservasi dan Penertiban Pemanfaatan Tumbuhan dan Satwa Liar di Wilayah Kabupaten Semarang</textarea>
             </div>
             <p class="form-error" id="perihal-error" hidden>Wajib diisi</p>
           </div>
@@ -222,6 +222,12 @@ Form Surat Masuk - E-Office SKSDA
       </div>
 
     </form>
+
+    <!-- Notification toast -->
+    <div id="toast" class="toast"
+         role="status" aria-live="polite" aria-atomic="true">
+      <span id="toast-text"></span>
+    </div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>

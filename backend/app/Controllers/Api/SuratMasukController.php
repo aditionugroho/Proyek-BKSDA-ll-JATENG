@@ -111,6 +111,97 @@ class SuratMasukController extends BaseController
     // GET ALL SURAT MASUK
     // ==========================================
 
+
+    /**
+     * ADM-03: Validate incoming mail metadata.
+     * Historical metadata may remain null.
+     */
+    private function validateIncomingMetadata(array $data): array
+    {
+        $limits = [
+            'no_agenda' => 50,
+            'no_surat' => 100,
+            'asal' => 255,
+            'perihal' => 5000,
+            'klasifikasi' => 100,
+        ];
+
+        foreach ($limits as $field => $limit) {
+            if (!isset($data[$field])) {
+                continue;
+            }
+
+            if (!is_string($data[$field])) {
+                throw new \InvalidArgumentException(
+                    "$field harus berupa teks."
+                );
+            }
+
+            if (mb_strlen(trim($data[$field]), 'UTF-8') > $limit) {
+                throw new \InvalidArgumentException(
+                    "$field maksimal $limit karakter."
+                );
+            }
+        }
+
+        $result = [];
+
+        if (array_key_exists('tanggal_diterima', $data)) {
+            $value = $data['tanggal_diterima'];
+
+            if (
+                !is_string($value) ||
+                !$this->isValidDate(trim($value))
+            ) {
+                throw new \InvalidArgumentException(
+                    'Tanggal diterima harus valid dengan format YYYY-MM-DD.'
+                );
+            }
+
+            $result['tanggal_diterima'] = trim($value);
+        }
+
+        if (
+            isset($data['klasifikasi']) &&
+            is_string($data['klasifikasi']) &&
+            strtolower(trim($data['klasifikasi'])) === 'rahasia'
+        ) {
+            throw new \InvalidArgumentException(
+                'Surat rahasia belum didukung kebijakan akses khusus.'
+            );
+        }
+
+        if (array_key_exists('sifat_surat', $data)) {
+            if (!is_string($data['sifat_surat'])) {
+                throw new \InvalidArgumentException(
+                    'Sifat surat harus berupa teks.'
+                );
+            }
+
+            $sifat = strtolower(trim($data['sifat_surat']));
+
+            if ($sifat === 'rahasia') {
+                throw new \InvalidArgumentException(
+                    'Surat rahasia belum didukung kebijakan akses khusus.'
+                );
+            }
+
+            if (!in_array(
+                $sifat,
+                ['biasa', 'penting', 'segera'],
+                true
+            )) {
+                throw new \InvalidArgumentException(
+                    'Sifat surat tidak valid.'
+                );
+            }
+
+            $result['sifat_surat'] = $sifat;
+        }
+
+        return $result;
+    }
+
     public function index()
     {
         $user = $this->currentAccessUser();
@@ -290,6 +381,16 @@ class SuratMasukController extends BaseController
 
         $klasifikasi = trim((string) ($data['klasifikasi'] ?? ''));
 
+
+        try {
+            $metadata = $this->validateIncomingMetadata($data);
+        } catch (\InvalidArgumentException $e) {
+            return $this->respond([
+                'status' => false,
+                'message' => $e->getMessage(),
+            ], 422);
+        }
+
         $duplicate = $this->suratModel
             ->where('no_agenda', $noAgenda)
             ->first();
@@ -336,9 +437,11 @@ class SuratMasukController extends BaseController
             'no_agenda' => $noAgenda,
             'no_surat' => $noSurat,
             'tanggal' => $tanggal,
+            'tanggal_diterima' => $metadata['tanggal_diterima'] ?? null,
             'asal' => $asal,
             'perihal' => $perihal,
             'klasifikasi' => $klasifikasi !== '' ? $klasifikasi : null,
+            'sifat_surat' => $metadata['sifat_surat'] ?? null,
             'file_path' => null,
             'status' => 'baru',
         ], true);
@@ -436,6 +539,8 @@ class SuratMasukController extends BaseController
             'asal',
             'perihal',
             'klasifikasi',
+            'tanggal_diterima',
+            'sifat_surat',
         ];
 
         $updateData = [];
@@ -497,6 +602,17 @@ class SuratMasukController extends BaseController
             return $this->respond([
                 'status' => false,
                 'message' => 'Format tanggal harus YYYY-MM-DD.',
+            ], 422);
+        }
+
+
+        try {
+            $metadata = $this->validateIncomingMetadata($updateData);
+            $updateData = array_replace($updateData, $metadata);
+        } catch (\InvalidArgumentException $e) {
+            return $this->respond([
+                'status' => false,
+                'message' => $e->getMessage(),
             ], 422);
         }
 
@@ -888,9 +1004,14 @@ class SuratMasukController extends BaseController
             ], 404);
         }
 
-        $filePath = WRITEPATH . 'uploads/' . $surat['file_path'];
+        $relativePath = str_replace('\\', '/', (string) $surat['file_path']);
+        $uploadDir = realpath(WRITEPATH . 'uploads/surat_masuk');
+        $filePath = preg_match('#^surat_masuk/[A-Za-z0-9._-]+$#D', $relativePath)
+            ? realpath(WRITEPATH . 'uploads/' . $relativePath)
+            : false;
 
-        if (!is_file($filePath)) {
+        if ($uploadDir === false || $filePath === false || !is_file($filePath)
+            || !str_starts_with($filePath, $uploadDir . DIRECTORY_SEPARATOR)) {
             return $this->respond([
                 'status' => false,
                 'message' => 'File tidak ditemukan di server.',

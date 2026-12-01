@@ -4,7 +4,7 @@
    (Notifikasi, Profil) ke #pg-sidebar.
    ============================================ */
 
-import { checkAuth } from "../auth.js";
+import { checkAuth, logoutSession } from "../auth.js";
 
 /* Halaman pegawai wajib sesi role "pegawai".
    Halaman tertentu bisa memasang window.PG_SKIP_AUTH = true
@@ -129,18 +129,5 @@ renderSidebar();
 document.addEventListener("click", (event) => {
   if (!event.target.closest("#pg-logout")) return;
   event.preventDefault();
-  (async () => {
-    try {
-      if (typeof EOfficeAPI !== "undefined" && EOfficeAPI.logout) {
-        await EOfficeAPI.logout();
-      }
-    } catch (_) {
-      // abaikan gagal backend, sesi lokal tetap dibersihkan
-    }
-    window.sessionStorage.clear();
-    window.localStorage.removeItem("eoffice_token");
-    window.localStorage.removeItem("eoffice_session");
-    window.sessionStorage.removeItem("eoffice_session");
-    window.location.href = "/login";
-  })();
+  void logoutSession();
 });

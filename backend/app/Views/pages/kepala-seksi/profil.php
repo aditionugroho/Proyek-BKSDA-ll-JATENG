@@ -27,14 +27,14 @@ Profil Saya - E-Office SKSDA
     <section class="pf-top-card">
       <div class="pf-top-left">
         <span class="pf-avatar">
-          <span id="pf-avatar-text">AR</span>
+          <span id="pf-avatar-text">?</span>
           <span class="pf-avatar-check" aria-hidden="true">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
           </span>
         </span>
         <div>
           <div class="pf-name-row">
-            <h2 class="pf-name" id="pf-name">Alex Rivera</h2>
+            <h2 class="pf-name" id="pf-name">Memuat profil...</h2>
             <span class="pf-status-badge"><span class="dot"></span>Aktif</span>
           </div>
           <p class="pf-role">Kepala Seksi</p>
@@ -167,7 +167,7 @@ Profil Saya - E-Office SKSDA
           <p class="pf-password-title">Kata Sandi Akun <span class="pf-password-dots">&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;&#8226;</span></p>
           <p class="pf-password-meta">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-            Terakhir diubah 30 hari yang lalu
+            Waktu perubahan terakhir belum tersedia
           </p>
         </div>
         <button type="button" class="pf-btn pf-btn--outline pf-btn--blue" id="btn-password">

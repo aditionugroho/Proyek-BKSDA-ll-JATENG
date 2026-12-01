@@ -389,6 +389,26 @@ Detail Arsip - E-Office SKSDA
         return `/${type}/${arsip.referensi_id}`;
       }
 
+      function attachmentAvailable() {
+        if (!suratAsal?.file_path) return false;
+
+        if (arsip?.jenis === "surat_masuk") {
+          return arsip.attachment_available === true;
+        }
+
+        return true;
+      }
+
+      function attachmentPreviewable() {
+        if (!attachmentAvailable()) return false;
+
+        if (arsip?.jenis === "surat_masuk") {
+          return arsip.attachment_previewable === true;
+        }
+
+        return true;
+      }
+
       function renderDetail() {
         const nomor = firstValue(
           suratAsal?.no_surat,
@@ -442,12 +462,27 @@ Detail Arsip - E-Office SKSDA
             : "Belum ada lampiran atau informasi file.",
         );
 
-        const available = Boolean(path);
-        $("btn-preview").disabled = !available;
+        const available = attachmentAvailable();
+        const previewable = attachmentPreviewable();
+
+        $("btn-preview").disabled = !previewable;
         $("btn-download").disabled = !available;
 
-        if (!available) {
+        if (!path) {
           showPlaceholder("Dokumen belum memiliki lampiran.");
+        } else if (!available) {
+          setText(
+            "da-file-info",
+            "Lampiran tercatat, tetapi file tidak tersedia."
+          );
+
+          showPlaceholder(
+            "File lampiran tidak tersedia di penyimpanan server."
+          );
+        } else if (!previewable) {
+          showPlaceholder(
+            "Format file tidak mendukung preview. Gunakan tombol Unduh Arsip."
+          );
         }
 
         document.title = `${perihal} - Detail Arsip BKSDA`;
@@ -456,7 +491,7 @@ Detail Arsip - E-Office SKSDA
       async function loadPreview() {
         const endpoint = suratEndpoint();
 
-        if (!endpoint || !suratAsal?.file_path || busyPreview) {
+        if (!endpoint || !attachmentPreviewable() || busyPreview) {
           return;
         }
 
@@ -508,12 +543,12 @@ Detail Arsip - E-Office SKSDA
           );
         } finally {
           busyPreview = false;
-          $("btn-preview").disabled = !suratAsal?.file_path;
+          $("btn-preview").disabled = !attachmentPreviewable();
         }
       }
 
       async function downloadArsip() {
-        if (!arsipId || !suratAsal?.file_path || busyDownload) {
+        if (!arsipId || !attachmentAvailable() || busyDownload) {
           return;
         }
 
@@ -543,7 +578,7 @@ Detail Arsip - E-Office SKSDA
           showNotice(error.message, true);
         } finally {
           busyDownload = false;
-          $("btn-download").disabled = !suratAsal?.file_path;
+          $("btn-download").disabled = !attachmentAvailable();
         }
       }
 
@@ -576,7 +611,7 @@ Detail Arsip - E-Office SKSDA
 
           renderDetail();
 
-          if (suratAsal?.file_path) {
+          if (attachmentPreviewable()) {
             await loadPreview();
           }
 
@@ -584,7 +619,7 @@ Detail Arsip - E-Office SKSDA
             id: arsip.id,
             jenis: arsip.jenis,
             referensi: arsip.referensi_id,
-            adaLampiran: Boolean(suratAsal?.file_path),
+            adaLampiran: attachmentAvailable(),
           });
         } catch (error) {
           console.error("Gagal memuat detail arsip:", error);

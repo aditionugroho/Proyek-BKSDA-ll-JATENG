@@ -38,39 +38,39 @@ Pengaturan - E-Office SKSDA
         </div>
 
         <div class="st-photo-row">
-          <span class="st-avatar" id="st-avatar">BS</span>
+          <span class="st-avatar" id="st-avatar">—</span>
           <div>
             <p class="st-photo-label">Ubah foto</p>
-            <p class="st-photo-hint">JPG atau PNG. Maksimal 2 MB.</p>
+            <p class="st-photo-hint">JPG atau PNG. Maksimal 2 MB. Dukungan server diperiksa saat profil dimuat.</p>
             <label class="st-photo-btn" for="st-photo-input">Pilih Foto</label>
-            <input type="file" id="st-photo-input" accept="image/jpeg,image/png" hidden />
+            <input type="file" id="st-photo-input" disabled accept="image/jpeg,image/png" hidden />
           </div>
         </div>
 
         <div class="st-form-grid">
           <div class="st-field">
             <label class="st-label" for="st-nama">Nama lengkap</label>
-            <input type="text" id="st-nama" value="Budi Santoso, S.Hut" autocomplete="name" />
+            <input type="text" id="st-nama" value="" autocomplete="name" />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-username">Nama pengguna</label>
-            <input type="text" id="st-username" value="budi.santoso" autocomplete="username" />
+            <input type="text" id="st-username" readonly value="" autocomplete="username" />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-email">Email</label>
-            <input type="email" id="st-email" value="budi.santoso@sksda.go.id" autocomplete="email" />
+            <input type="email" id="st-email" value="" autocomplete="email" />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-telepon">Nomor telepon</label>
-            <input type="tel" id="st-telepon" value="Belum ditambahkan" autocomplete="tel" />
+            <input type="tel" id="st-telepon" value="" autocomplete="tel" />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-peran">Peran</label>
-            <input type="text" id="st-peran" value="Staff / Pegawai" disabled />
+            <input type="text" id="st-peran" value="" disabled />
           </div>
           <div class="st-field">
             <label class="st-label" for="st-unit">Unit kerja</label>
-            <input type="text" id="st-unit" value="Seksi Konservasi Wilayah II Pemalang" disabled />
+            <input type="text" id="st-unit" value="" disabled />
           </div>
         </div>
 
@@ -104,7 +104,7 @@ Pengaturan - E-Office SKSDA
           <p class="st-error" id="st-pw-error" hidden></p>
         </div>
 
-        <button type="button" class="st-btn st-btn--primary st-btn--block" id="st-btn-pw">
+        <button type="button" class="st-btn st-btn--primary st-btn--block" id="st-btn-pw" disabled>
           <svg width="15" height="15" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
           Ubah kata sandi
         </button>
@@ -159,18 +159,19 @@ Pengaturan - E-Office SKSDA
       <div class="st-notif-foot">
         <p class="st-note">
           <svg width="14" height="14" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
-          Perubahan berlaku untuk akun Anda saja.
+          Preferensi hanya disimpan pada browser ini per akun; tidak mengubah pengiriman notifikasi server.
         </p>
         <div class="st-notif-actions">
           <button type="button" class="st-btn st-btn--outline" id="st-btn-batal">Batal</button>
-          <button type="button" class="st-btn st-btn--primary" id="st-btn-simpan">Simpan perubahan</button>
+          <button type="button" class="st-btn st-btn--primary" id="st-btn-simpan" disabled>Simpan perubahan</button>
         </div>
       </div>
     </section>
+<p id="st-feedback" role="status" aria-live="polite"></p>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
-<script>window.PG_SKIP_AUTH = true;</script>
+
 
 <script type="module" src="<?= base_url('assets/js/pages/pg-pengaturan.js') ?>"></script>
 <?= $this->endSection() ?>

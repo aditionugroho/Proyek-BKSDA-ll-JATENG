@@ -60,5 +60,10 @@ Laporan Patroli - E-Office SKSDA
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
+<!-- Patrol photo lightbox -->
+<div id="pt-lightbox" class="pt-lightbox" role="dialog" aria-modal="true" aria-label="Foto laporan patroli" hidden>
+  <img id="pt-lightbox-img" class="pt-lightbox-img" alt="Foto laporan patroli" />
+</div>
+
 <script type="module" src="<?= base_url('assets/js/pages/patroli-ks.js') ?>"></script>
 <?= $this->endSection() ?>

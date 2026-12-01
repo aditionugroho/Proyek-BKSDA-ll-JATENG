@@ -49,7 +49,7 @@ Export Data &amp; Laporan - E-Office SKSDA
         <div>
           <div class="report-title-row">
             <h2 class="section-title">Laporan Terbaru</h2>
-            <span class="count-badge" id="count-badge">5 Berkas</span>
+            <span class="count-badge" id="count-badge">0 Berkas</span>
           </div>
           <p class="section-desc">Daftar arsip laporan yang baru saja digenerate dari basis data kearsipan.</p>
         </div>
@@ -96,7 +96,7 @@ Export Data &amp; Laporan - E-Office SKSDA
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
           File export hanya tersedia bagi Administrator yang terautentikasi.
         </p>
-        <span class="foot-sync mono" id="sync-text">Data sinkron terakhir: 13 Sep 2026, 09:42 WIB</span>
+        <span class="foot-sync mono" id="sync-text">Data belum disinkronkan</span>
       </div>
     </section>
 
@@ -136,6 +136,57 @@ Export Data &amp; Laporan - E-Office SKSDA
         <p class="terms-text">Riwayat export dicatat dalam database sistem.</p>
       </div>
     </section>
+
+    <!-- ===== MODAL EXPORT ===== -->
+    <div id="modal-backdrop" class="modal-backdrop" inert>
+      <section class="modal-card"
+               role="dialog"
+               aria-modal="true"
+               aria-labelledby="modal-title">
+        <h2 id="modal-title" class="modal-title">Export Data</h2>
+        <p class="modal-desc">
+          Pilih format dokumen yang ingin diunduh.
+        </p>
+
+        <div class="format-options">
+          <label class="format-option">
+            <input type="radio" name="format" value="PDF" checked />
+            <span class="format-icon format-icon--red">PDF</span>
+            <span>
+              <span class="format-option-title">Portable Document (PDF)</span>
+              <span class="format-option-sub">Dokumen laporan siap dibaca dan dicetak.</span>
+            </span>
+          </label>
+
+          <label class="format-option">
+            <input type="radio" name="format" value="XLSX" />
+            <span class="format-icon format-icon--green">XLSX</span>
+            <span>
+              <span class="format-option-title">Microsoft Excel (.xlsx)</span>
+              <span class="format-option-sub">Pengolahan dan analisis data.</span>
+            </span>
+          </label>
+
+          <label class="format-option">
+            <input type="radio" name="format" value="CSV" />
+            <span class="format-icon format-icon--blue">CSV</span>
+            <span>
+              <span class="format-option-title">CSV Tabular</span>
+              <span class="format-option-sub">Data tabular untuk integrasi sistem.</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button"
+                  id="modal-cancel"
+                  class="btn btn--outline">Batal</button>
+          <button type="button"
+                  id="modal-generate"
+                  class="btn btn--primary">Generate &amp; Unduh</button>
+        </div>
+      </section>
+    </div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
