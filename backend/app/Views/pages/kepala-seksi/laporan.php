@@ -79,15 +79,10 @@ Laporan - E-Office SKSDA
             <option value="TW III">TW III</option>
             <option value="TW IV">TW IV</option>
           </select>
-          <select id="tr-resort" class="lp-select" aria-label="Resort">
-            <option value="semua" selected>Semua Resort</option>
-            <option value="Cilacap">Cilacap</option>
-            <option value="Wonosobo">Wonosobo</option>
-            <option value="Pemalang">Pemalang</option>
-          </select>
+          <select id="tr-resort" class="lp-select" aria-label="Resort"><option value="semua" selected>Resort sesuai akun</option></select>
           <button type="button" class="lp-btn lp-btn--outline" id="btn-pdf-tr">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-            Unduh PDF Triwulan
+            Cetak Ringkasan Triwulan
           </button>
         </div>
       </div>
@@ -112,16 +107,8 @@ Laporan - E-Office SKSDA
               <h2 class="lp-card-title">Perkembangan Pekerjaan</h2>
               <p class="lp-card-sub">Tingkat penyelesaian target kegiatan seksi bulan ini.</p>
             </div>
-            <span class="lp-predikat-badge">
-              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>
-              Predikat A (Sangat Baik)
-            </span>
           </div>
           <div id="lp-progress"></div>
-          <p class="lp-progress-foot">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
-            Target ketepatan waktu seksi tercapai dengan predikat Sangat Baik (A). Sisa 6 tugas berstatus on-schedule.
-          </p>
         </div>
 
         <!-- Aktivitas terbaru -->
@@ -131,7 +118,7 @@ Laporan - E-Office SKSDA
               <h2 class="lp-card-title">Aktivitas Terbaru</h2>
               <p class="lp-card-sub">Catatan riwayat kegiatan dan pembaruan berkas seksi terkini.</p>
             </div>
-            <span class="lp-count-badge">5 Aktivitas Terakhir</span>
+            <span class="lp-count-badge">Riwayat aktivitas</span>
           </div>
           <table class="lp-aktivitas-table">
             <thead>
@@ -161,11 +148,11 @@ Laporan - E-Office SKSDA
           <p class="lp-download-text" id="lp-download-text"></p>
           <button type="button" class="lp-btn lp-btn--primary lp-btn--block" id="btn-pdf">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-            Unduh PDF Resmi
+            PDF ringkasan belum tersedia
           </button>
           <button type="button" class="lp-btn lp-btn--outline lp-btn--block" id="btn-excel">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="3" y1="15" x2="21" y2="15"></line><line x1="12" y1="3" x2="12" y2="21"></line></svg>
-            Unduh Data Excel (.xlsx)
+            Ekspor Excel belum tersedia
           </button>
           <button type="button" class="lp-print-link" id="btn-print-link">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"></polyline><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><rect x="6" y="14" width="12" height="8"></rect></svg>
@@ -176,25 +163,7 @@ Laporan - E-Office SKSDA
             Dokumen laporan resmi ini ditandatangani secara elektronik sesuai regulasi BKSDA Jateng.
           </div>
         </div>
-
-        <!-- Unit pelaksana -->
-        <div class="lp-card">
-          <p class="lp-unit-label">Unit Pelaksana Teknis</p>
-          <div class="lp-unit">
-            <span class="lp-unit-avatar">AR</span>
-            <div>
-              <p class="lp-unit-nama">Alex Rivera, S.Hut., M.Sc.</p>
-              <p class="lp-unit-jabatan">Kepala Seksi Konservasi Wilayah II</p>
-              <p class="lp-unit-nip">NIP. 19840715 200801 1 003</p>
-            </div>
-          </div>
-          <div class="lp-unit-foot">
-            <span class="lp-foot-label">Wilayah Kerja</span>
-            <span class="lp-foot-value">Wilayah II (Pemalang - Surakarta)</span>
-          </div>
-        </div>
       </div>
-
     </section>
 <?= $this->endSection() ?>
 

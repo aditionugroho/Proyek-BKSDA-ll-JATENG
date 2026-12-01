@@ -21,6 +21,11 @@ class SuratKeluarModel extends Model
         'perihal',
         'klasifikasi',
         'file_path',
+        'isi_surat',
+        'sifat_surat',
+        'penandatangan_id',
+        'penandatangan_nama',
+        'penandatangan_jabatan',
     ];
 
     protected $useTimestamps = true;

@@ -69,7 +69,7 @@ Arsip Dokumen - E-Office SKSDA
 
       <!-- Baris bawah filter -->
       <div class="ar-filter-info">
-        <span class="ar-count"><strong id="ar-count-num">8</strong> dari 1,248 dokumen diarsipkan</span>
+        <span class="ar-count"><strong id="ar-count-num">0</strong> dokumen dimuat</span>
         <div class="ar-toggle" role="tablist" aria-label="Mode tampilan">
           <button type="button" class="ar-toggle-pill is-active" data-mode="tabel">Tabel</button>
           <button type="button" class="ar-toggle-pill" data-mode="grid">Grid</button>
@@ -100,7 +100,7 @@ Arsip Dokumen - E-Office SKSDA
 
       <!-- Footer -->
       <div class="ar-foot">
-        <span class="ar-showing" id="ar-showing">Menampilkan 1-8 dari 1,248 dokumen</span>
+        <span class="ar-showing" id="ar-showing">Memuat data arsip...</span>
         <div class="ar-pagination" id="ar-pagination">
           <button type="button" class="ar-page-nav" id="ar-prev" disabled>&#8249; Sebelumnya</button>
           <button type="button" class="ar-page-num is-active">1</button>

@@ -412,6 +412,59 @@ class ArsipController extends BaseController
             ], 404);
         }
 
+        // Availability metadata is returned only after archive access
+        // has been authorized. Existing download security is unchanged.
+        if ($arsip['jenis'] === 'surat_masuk') {
+            $arsip['attachment_available'] = false;
+            $arsip['attachment_previewable'] = false;
+
+            $sourceLetter = $this->suratMasukModel
+                ->find($arsip['referensi_id']);
+
+            if ($sourceLetter && !empty($sourceLetter['file_path'])) {
+                $relativePath = str_replace(
+                    '\\',
+                    '/',
+                    (string) $sourceLetter['file_path']
+                );
+
+                if (preg_match(
+                    '#^surat_masuk/[A-Za-z0-9._-]+$#D',
+                    $relativePath
+                )) {
+                    $filePath = $this->resolveFilePath($relativePath);
+
+                    if (
+                        $filePath !== null &&
+                        is_file($filePath) &&
+                        is_readable($filePath) &&
+                        filesize($filePath) > 0
+                    ) {
+                        $arsip['attachment_available'] = true;
+
+                        $extension = strtolower(
+                            pathinfo($filePath, PATHINFO_EXTENSION)
+                        );
+
+                        $previewMimes = [
+                            'pdf' => 'application/pdf',
+                            'jpg' => 'image/jpeg',
+                            'jpeg' => 'image/jpeg',
+                            'png' => 'image/png',
+                        ];
+
+                        if (isset($previewMimes[$extension])) {
+                            $actualMime = (new \finfo(FILEINFO_MIME_TYPE))
+                                ->file($filePath);
+
+                            $arsip['attachment_previewable'] =
+                                $actualMime === $previewMimes[$extension];
+                        }
+                    }
+                }
+            }
+        }
+
         return $this->respond([
             'status' => true,
             'message' =>

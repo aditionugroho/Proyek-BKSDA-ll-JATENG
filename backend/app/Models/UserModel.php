@@ -23,6 +23,7 @@ protected $allowedFields = [
     'jabatan',
     'resort_id',
     'status',
+    'avatar_path',
 ];
 
 

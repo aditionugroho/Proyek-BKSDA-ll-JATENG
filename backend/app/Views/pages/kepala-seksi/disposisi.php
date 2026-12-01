@@ -45,9 +45,9 @@ Manajemen Disposisi - E-Office SKSDA
           <label class="kdp-label" for="f-staf">Pilih Staf (Tujuan)</label>
           <select id="f-staf">
             <option value="" selected disabled>Tugaskan kepada...</option>
-            <option value="Budi Santoso">Budi Santoso</option>
-            <option value="Siti Rahma">Siti Rahma</option>
-            <option value="Andi Wijaya">Andi Wijaya</option>
+
+
+
           </select>
           <p class="kdp-error" id="f-staf-error" hidden>Wajib dipilih</p>
         </div>
@@ -116,7 +116,7 @@ Manajemen Disposisi - E-Office SKSDA
         </div>
 
         <div class="kdp-table-foot">
-          <span class="kdp-showing" id="dsp-showing">Menampilkan 1-3 dari 24 disposisi</span>
+          <span class="kdp-showing" id="dsp-showing">Memuat data disposisi...</span>
           <div class="kdp-page-btns">
             <button type="button" class="kdp-page-btn" id="dsp-prev" aria-label="Sebelumnya">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>

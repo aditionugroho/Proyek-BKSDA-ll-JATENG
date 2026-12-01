@@ -1,10 +1,12 @@
+import { logoutSession } from "../auth.js";
+
 /* ============================================
    NAVBAR KEPALA SEKSI — E-Office SKSDA
    Search, bell, gear, help, avatar.
    Merender ke #ks-navbar.
    ============================================ */
 
-const KS_NAV_USER = { inisial: "AR" };
+const KS_NAV_USER = { inisial: "?" };
 
 function renderKsNavbar() {
   const navbar = document.getElementById("ks-navbar");
@@ -58,24 +60,52 @@ function renderKsNavbar() {
 
 renderKsNavbar();
 
+/* Identity comes from the authenticated backend account; never retain a demo avatar. */
+async function loadKsNavbarIdentity() {
+  const avatar = document.querySelector("#ks-navbar .ks-nav-avatar");
+  if (!avatar) return;
+
+  try {
+    const api = window.EOfficeAPI;
+    if (!api?.config?.LIVE || typeof api.getProfil !== "function") {
+      throw new Error("LIVE_PROFILE_API_UNAVAILABLE");
+    }
+
+    const response = await api.getProfil();
+    const profile = response?.data;
+    if (
+      response?.status !== true ||
+      profile?.role !== "kepala_seksi" ||
+      typeof profile?.nama !== "string" ||
+      !profile.nama.trim()
+    ) {
+      throw new Error("ACTIVE_PROFILE_UNAVAILABLE");
+    }
+
+    const initials = profile.nama.trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part.charAt(0))
+      .join("")
+      .toUpperCase();
+
+    avatar.textContent = initials || "?";
+    avatar.setAttribute("title", `Profil: ${profile.nama.trim()}`);
+    avatar.setAttribute("aria-label", `Profil pengguna: ${profile.nama.trim()}`);
+  } catch (_) {
+    avatar.textContent = "?";
+    avatar.setAttribute("title", "Profil tidak tersedia");
+    avatar.setAttribute("aria-label", "Profil tidak tersedia");
+  }
+}
+
+void loadKsNavbarIdentity();
+
 /* ===== Logout Kepala Seksi dari navbar ===== */
 document.addEventListener("click", (event) => {
   if (!event.target.closest("#ks-nav-logout")) return;
   event.preventDefault();
-  (async () => {
-    try {
-      if (typeof EOfficeAPI !== "undefined" && EOfficeAPI.logout) {
-        await EOfficeAPI.logout();
-      }
-    } catch (_) {
-      /* abaikan */
-    }
-    window.sessionStorage.clear();
-    window.localStorage.removeItem("eoffice_token");
-    window.localStorage.removeItem("eoffice_session");
-    window.sessionStorage.removeItem("eoffice_session");
-    window.location.href = "/login";
-  })();
+  void logoutSession();
 });
 
 /* Badge jumlah notifikasi belum dibaca */

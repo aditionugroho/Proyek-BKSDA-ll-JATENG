@@ -5,6 +5,7 @@ namespace App\Controllers\Api;
 use App\Controllers\BaseController;
 use App\Models\AuthTokenModel;
 use App\Models\ResortModel;
+use App\Models\RealisasiAnggaranModel;
 use App\Models\TargetTriwulanModel;
 use App\Models\UserModel;
 use CodeIgniter\API\ResponseTrait;
@@ -413,4 +414,59 @@ class TargetTriwulanController extends BaseController
             ),
         ];
     }
-}
+
+    /** Read-only summary: target and realisasi remain separate datasets. */
+    public function summary()
+    {
+        $auth = $this->authorizedUser();
+        if (isset($auth['error'])) {
+            return $this->respond(['status' => false, 'message' => $auth['error']], $auth['code']);
+        }
+        $user = $auth['user'];
+        $tahun = (string) $this->request->getGet('tahun');
+        if (!ctype_digit($tahun) || (int) $tahun < 2000 || (int) $tahun > 2100) {
+            return $this->respond(['status' => false, 'message' => 'Tahun tidak valid.'], 422);
+        }
+
+        $requestedResort = trim((string) $this->request->getGet('resort'));
+        $resortId = null;
+
+        if (($user['role'] ?? '') === 'staf') {
+            if (empty($user['resort_id'])) {
+                return $this->respond(['status' => false, 'message' => 'Akun belum memiliki resort.'], 403);
+            }
+            // Staf hanya dapat membaca resort yang melekat pada akun.
+            $resortId = (int) $user['resort_id'];
+        } elseif (($user['role'] ?? '') === 'admin') {
+            // Admin boleh mempersempit hasil ke satu resort.
+            if ($requestedResort !== '' && strtolower($requestedResort) !== 'semua') {
+                $resort = (new ResortModel())->where('nama', $requestedResort)->first();
+                if (!$resort) {
+                    return $this->respond(['status' => false, 'message' => 'Resort tidak ditemukan.'], 422);
+                }
+                $resortId = (int) $resort['id'];
+            }
+        } elseif (($user['role'] ?? '') !== 'kepala_seksi') {
+            return $this->respond(['status' => false, 'message' => 'Akses ditolak.'], 403);
+        }
+        // Kepala Seksi: resortId tetap null, sehingga seluruh resort tercakup.
+
+        $targetModel = new TargetTriwulanModel();
+        $realisasiModel = new RealisasiAnggaranModel();
+        $targetModel->where('tahun', (int) $tahun);
+        $realisasiModel->where('tahun', (int) $tahun);
+        if ($resortId !== null) {
+            $targetModel->where('resort_id', $resortId);
+            $realisasiModel->where('resort_id', $resortId);
+        }
+
+        return $this->respond([
+            'status' => true,
+            'message' => 'Data target dan realisasi berhasil diambil secara terpisah.',
+            'data' => [
+                'tahun' => (int) $tahun,
+                'targets' => $targetModel->orderBy('triwulan', 'ASC')->findAll(),
+                'realisasi' => $realisasiModel->orderBy('triwulan', 'ASC')->findAll(),
+            ],
+        ]);
+    }}

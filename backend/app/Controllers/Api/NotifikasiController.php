@@ -34,6 +34,17 @@ class NotifikasiController extends BaseController
             ], 401);
         }
 
+        foreach (['is_read', 'tipe', 'per_page', 'page'] as $parameter) {
+            $value = $this->request->getGet($parameter);
+
+            if ($value !== null && !is_scalar($value)) {
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Parameter filter tidak valid.',
+                ], 422);
+            }
+        }
+
         $isRead = $this->request->getGet('is_read');
 
         $tipe = trim(

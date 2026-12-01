@@ -20,10 +20,7 @@ Surat Keluar - E-Office SKSDA
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
           Filter
         </button>
-        <a href="<?= base_url('pegawai/buat-surat') ?>" class="kss-btn kss-btn--primary" id="btn-registrasi">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-          Registrasi Surat
-        </a>
+        <!-- Registrasi surat bukan kewenangan Kepala Seksi. -->
       </div>
     </section>
 
@@ -48,7 +45,7 @@ Surat Keluar - E-Office SKSDA
           <input type="search" id="kss-search" placeholder="Cari dalam Semua..." aria-label="Cari surat keluar" />
         </div>
         <div class="kss-tools-right">
-          <span class="kss-showing" id="kss-showing">Menampilkan 1-10 dari 1,248</span>
+          <span class="kss-showing" id="kss-showing">Memuat data surat...</span>
           <button type="button" class="kss-page-btn" id="kss-prev" aria-label="Halaman sebelumnya">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
           </button>

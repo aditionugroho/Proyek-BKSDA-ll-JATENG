@@ -146,8 +146,14 @@ Masuk  E-Office SKSDA Wilayah II Pemalang
 <script src="<?= base_url('assets/js/api.js') ?>"></script>
 
 <script>
-    const ROLE_LABEL = { admin: "Admin", "kepala-seksi": "Kepala Seksi", pegawai: "Staff/Pegawai" };
-    const ROLE_DEST = { admin: "<?= base_url('admin/dashboard') ?>", "kepala-seksi": "<?= base_url('kepala-seksi/dashboard') ?>", pegawai: "<?= base_url('pegawai/dashboard') ?>" };
+    const ROLE_LABEL = { admin: "Admin", "kepala-seksi": "Kepala Seksi", kepala_seksi: "Kepala Seksi", pegawai: "Staff/Pegawai", staf: "Staff/Pegawai" };
+    const ROLE_DEST = {
+      admin: "<?= base_url('admin/dashboard') ?>",
+      "kepala-seksi": "<?= base_url('kepala-seksi/dashboard') ?>",
+      kepala_seksi: "<?= base_url('kepala-seksi/dashboard') ?>",
+      pegawai: "<?= base_url('pegawai/dashboard') ?>",
+      staf: "<?= base_url('pegawai/dashboard') ?>"
+    };
 
     function t(key, fallback) {
       try {

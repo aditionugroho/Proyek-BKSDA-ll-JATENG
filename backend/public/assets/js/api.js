@@ -190,7 +190,7 @@ const EOfficeAPI = (() => {
     }
   }
 
-  async function request(method, path, body) {
+  async function request(method, path, body, options = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), API_CONFIG.TIMEOUT_MS);
     try {
@@ -219,7 +219,7 @@ const EOfficeAPI = (() => {
         );
         err.status = res.status;
         err.data = data;
-        if (res.status === 401) {
+        if (res.status === 401 && options.redirectOn401 !== false) {
           setToken(null);
           window.location.replace("/login");
         }
@@ -413,22 +413,82 @@ const EOfficeAPI = (() => {
 
   /* ============================================
      LOGOUT
-     LIVE: POST /api/logout (menghapus token di server, butuh Authorization)
+     LIVE: POST /api/auth/logout (menghapus token di server, butuh Authorization)
      ============================================ */
 
-  async function logout() {
-    try {
-      if (API_CONFIG.LIVE && getToken()) {
-        await request("POST", "/auth/logout");
-      }
-    } catch (error) {
-      console.warn("Logout backend gagal. Sesi lokal tetap diakhiri.");
-    } finally {
-      setToken(null);
+  function clearLogoutStorage() {
+    let confirmed = true;
 
-      window.localStorage.removeItem("eoffice_session");
-      window.sessionStorage.removeItem("eoffice_session");
+    for (const name of ["sessionStorage", "localStorage"]) {
+      for (const key of [TOKEN_KEY, "eoffice_session"]) {
+        try {
+          const storage = window[name];
+          storage.removeItem(key);
+        } catch (_) {
+          confirmed = false;
+        }
+      }
     }
+
+    for (const name of ["sessionStorage", "localStorage"]) {
+      for (const key of [TOKEN_KEY, "eoffice_session"]) {
+        try {
+          if (window[name].getItem(key) !== null) {
+            confirmed = false;
+          }
+        } catch (_) {
+          confirmed = false;
+        }
+      }
+    }
+
+    return confirmed;
+  }
+
+  let logoutInFlight = null;
+
+  function logout() {
+    if (logoutInFlight) return logoutInFlight;
+
+    logoutInFlight = (async () => {
+      let status = "unconfirmed";
+
+      try {
+        if (!API_CONFIG.LIVE) {
+          status = "offline_mode";
+        } else if (!getToken()) {
+          status = "no_token";
+        } else {
+          const response = await request(
+            "POST",
+            "/auth/logout",
+            undefined,
+            { redirectOn401: false }
+          );
+
+          status = response?.status === true
+            ? "confirmed"
+            : "unconfirmed";
+        }
+      } catch (_) {
+        status = "failed";
+        console.warn(
+          "Logout backend belum terkonfirmasi."
+        );
+      }
+
+      const localCleanupConfirmed = clearLogoutStorage();
+
+      return {
+        status,
+        backendConfirmed: status === "confirmed",
+        localCleanupConfirmed
+      };
+    })().finally(() => {
+      logoutInFlight = null;
+    });
+
+    return logoutInFlight;
   }
 
   /* ============================================
@@ -754,14 +814,15 @@ const EOfficeAPI = (() => {
       tanggal_patroli: payload.tanggal,
       resort_id: Number(payload.resort),
       lokasi: payload.lokasi || "",
-      keterangan: payload.catatan
+      keterangan: payload.catatan,
+      ...(payload.client_uuid ? { client_uuid: payload.client_uuid } : {})
     };
 
     return request("POST", "/laporan-patroli", data);
   }
 
 
-  async function uploadFotoPatroli(laporanId, file) {
+  async function uploadFotoPatroli(laporanId, file, clientUuid) {
     if (!API_CONFIG.LIVE) {
       throw new Error("Upload foto hanya tersedia pada mode LIVE.");
     }
@@ -776,6 +837,7 @@ const EOfficeAPI = (() => {
 
     const form = new FormData();
     form.append("foto", file, file.name);
+    if (clientUuid) form.append("client_uuid", clientUuid);
 
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 60000);
@@ -1342,17 +1404,83 @@ const EOfficeAPI = (() => {
   /* ============================================
      BACKUP (admin)
      KONTRAK (LIVE):
-       GET  /api/backup     â€” { "stats": [...], "modules": [...], "history": [...] }
-       POST /api/backup/run â€” jalankan backup manual,
-                              balasan: objek riwayat backup baru
+       GET /api/backup — {status, data: [...]}
+       POST /api/backup — {status, data: {...}}
      ============================================ */
 
   async function getBackup() {
     return request("GET", "/backup");
   }
 
+  async function downloadBackup(filename) {
+    if (!API_CONFIG.LIVE) {
+      throw new Error("API Backup tidak tersedia.");
+    }
+
+    if (
+      typeof filename !== "string" ||
+      !/^[a-zA-Z0-9_-][a-zA-Z0-9._-]*\.sql$/.test(filename)
+    ) {
+      throw new Error("Nama file backup tidak valid.");
+    }
+
+    const token = getToken();
+
+    if (!token) {
+      throw new Error("Silakan login kembali.");
+    }
+
+    const response = await fetch(
+      API_CONFIG.BASE_URL + "/backup/download/" +
+        encodeURIComponent(filename),
+      {
+        method: "GET",
+        headers: {
+          "Accept": "*/*",
+          "Authorization": "Bearer " + token
+        },
+        redirect: "error",
+        cache: "no-store"
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(
+        "Download backup gagal (HTTP " + response.status + ")."
+      );
+    }
+
+    const disposition =
+      response.headers.get("Content-Disposition") || "";
+
+    if (!/^attachment(?:;|$)/i.test(disposition.trim())) {
+      throw new Error("Respons bukan lampiran backup.");
+    }
+
+    const blob = await response.blob();
+
+    if (!blob.size) {
+      throw new Error("File backup kosong.");
+    }
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    try {
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+    } finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    return { success: true };
+  }
+
   async function runBackup() {
-    return request("POST", "/backup/run");
+    return request("POST", "/backup");
   }
 
   /* ============================================
@@ -1448,6 +1576,50 @@ const EOfficeAPI = (() => {
     return updateProfil(payload);
   }
 
+
+  async function getAvatar() {
+    const token = getToken();
+    if (!token) throw new Error("Sesi login tidak ditemukan.");
+
+    const res = await fetch(API_CONFIG.BASE_URL + "/profil/avatar", {
+      method: "GET",
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "image/jpeg, image/png, image/webp"
+      },
+      cache: "no-store"
+    });
+
+    if (!res.ok) {
+      const error = new Error("Foto profil tidak dapat dimuat.");
+      error.status = res.status;
+      throw error;
+    }
+
+    const mime = (res.headers.get("content-type") || "")
+      .split(";")[0].trim().toLowerCase();
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(mime)) {
+      throw new Error("Respons foto profil tidak valid.");
+    }
+
+    return res.blob();
+  }
+
+  async function uploadAvatar(file) {
+    if (!(file instanceof File)) {
+      throw new Error("File foto tidak valid.");
+    }
+    const formData = new FormData();
+    formData.append("avatar", file);
+    return requestForm("POST", "/profil/avatar", formData);
+  }
+
+  async function deleteAvatar() {
+    return request("DELETE", "/profil/avatar");
+  }
+
+
   /* ============================================
      NOTIFIKASI ADMIN
      KONTRAK (LIVE):
@@ -1458,8 +1630,21 @@ const EOfficeAPI = (() => {
                     "link": "/admin/data-pengguna"|null } ]
      ============================================ */
 
-  async function getNotifikasiAdmin() {
-    return request("GET", "/notifikasi-admin");
+  async function getNotifikasiAdmin(page = 1, perPage = 50) {
+    if (!Number.isSafeInteger(page) || page < 1 ||
+        !Number.isSafeInteger(perPage) ||
+        perPage < 1 || perPage > 50) {
+      throw new Error("Parameter halaman notifikasi tidak valid.");
+    }
+
+    return request(
+      "GET",
+      "/notifikasi?page=" + page + "&per_page=" + perPage
+    );
+  }
+
+  async function getNotifikasiAdminUnreadCount() {
+    return request("GET", "/notifikasi/unread-count");
   }
 
   /* ============================================
@@ -1665,13 +1850,18 @@ const EOfficeAPI = (() => {
     getDashboardAdmin: getDashboardAdmin,
     getSuratTerbaru: getSuratTerbaru,
     getBackup: getBackup,
+    downloadBackup: downloadBackup,
     runBackup: runBackup,
     getExport: getExport,
     createExport: createExport,
     downloadExport: downloadExport,
     getAdminProfil: getAdminProfil,
     updateAdminProfil: updateAdminProfil,
+    getAvatar: getAvatar,
+    uploadAvatar: uploadAvatar,
+    deleteAvatar: deleteAvatar,
     getNotifikasiAdmin: getNotifikasiAdmin,
+    getNotifikasiAdminUnreadCount: getNotifikasiAdminUnreadCount,
     lupaPassword: lupaPassword,
     request: request, // untuk endpoint baru: selalu lewat sini
   };

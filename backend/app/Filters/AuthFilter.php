@@ -182,25 +182,7 @@ if (!$user) {
          * tidak tumbuh tanpa batas.
          */
 
-        if (random_int(1, 100) === 1) {
-            $tokenCutoff =
-                date('Y-m-d H:i:s', $now - 30 * 86400);
-
-            $tokenModel
-                ->where('expires_at <', $tokenCutoff)
-                ->delete();
-
-            $tokenModel
-                ->where('revoked_at <', $tokenCutoff)
-                ->delete();
-
-            (new LoginLogModel())
-                ->where(
-                    'login_at <',
-                    date('Y-m-d H:i:s', $now - 90 * 86400)
-                )
-                ->delete();
-        }
+        /* KS-REM01-AUTH-FIX: retention maintenance deferred; no global cleanup during authenticated requests. */
 
         /*
          * Request boleh lanjut ke controller.

@@ -6,6 +6,14 @@
    ============================================ */
 
 /* ===== DEFAULT VALUE FORM ===== */
+/* ===== E14: STATE UPLOAD & RETRY ===== */
+let e14CreatedSuratId = null;
+let e14UploadKey = null;
+let e14PendingFile = null;
+let e14Submitting = false;
+let e14Saved = false;
+let e14CreateUncertain = false;
+
 const DEFAULT_PERIHAL =
   "Koordinasi Pengamanan Kawasan Konservasi dan Penertiban Pemanfaatan Tumbuhan dan Satwa Liar di Wilayah Kabupaten Semarang";
 const DEFAULT_INSTRUKSI =
@@ -27,15 +35,24 @@ function applyDefaults() {
 }
 
 /* ===== TOAST ===== */
-const toast = document.getElementById("toast");
-const toastText = document.getElementById("toast-text");
 let toastTimer = null;
 
 function showToast(text) {
-  toastText.textContent = text;
+  const toast = document.getElementById("toast");
+  const toastText = document.getElementById("toast-text");
+
+  if (!toast || !toastText) {
+    window.alert(String(text));
+    return;
+  }
+
+  toastText.textContent = String(text);
   toast.classList.add("is-show");
+
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("is-show"), 3000);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove("is-show");
+  }, 3000);
 }
 
 async function loadResortsSurat() {
@@ -86,6 +103,22 @@ function formatSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+
+function escapeAttachmentHtml(value) {
+  const entities = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  };
+
+  return String(value).replace(
+    /[&<>"']/g,
+    (character) => entities[character]
+  );
+}
+
 function renderAttachments() {
   const list = document.getElementById("attachment-list");
   document.getElementById("attachment-count").textContent = attachments.length;
@@ -97,46 +130,81 @@ function renderAttachments() {
 
   list.innerHTML = attachments
     .map((a, i) => {
-      const status = a.done
-        ? `${a.size} \u2022 <span class="done">\u2713 Selesai (100%)</span>`
-        : `${a.size} \u2022 Mengunggah... ${a.progress}%`;
-      const progress = a.done ? "" : `<div class="attachment-progress"><span style="width:${a.progress}%"></span></div>`;
+      const percent = Math.max(
+        0,
+        Math.min(100, Number(a.progress) || 0)
+      );
+
+      let status = `${a.size} • Siap diunggah`;
+      let progress = "";
+
+      if (a.done && a.uploadState === "success") {
+        status = `${a.size} • <span class="done">Berhasil tersimpan di server</span>`;
+      } else if (a.uploadState === "uploading") {
+        status = `${a.size} • Mengunggah ke server... ${percent}%`;
+      } else if (a.uploadState === "confirming") {
+        status = `${a.size} • Menunggu konfirmasi server`;
+      } else if (a.uploadState === "failed") {
+        status = `${a.size} • Upload gagal. Klik Simpan untuk retry.`;
+      }
+
+      if (
+        a.uploadState === "uploading" ||
+        a.uploadState === "confirming"
+      ) {
+        progress = `<div class="attachment-progress"><span style="width:${percent}%"></span></div>`;
+      }
+
       return `
         <div class="attachment-item">
           <span class="attachment-icon">${ICONS.pdf}</span>
           <div class="attachment-info">
-            <span class="attachment-name">${a.name}</span>
+            <span class="attachment-name">${escapeAttachmentHtml(a.name)}</span>
             <span class="attachment-meta">${status}</span>
             ${progress}
           </div>
           <div class="attachment-actions">
-            <button type="button" class="icon-btn" data-preview="${i}" title="Pratinjau berkas" aria-label="Pratinjau ${a.name}">${ICONS.eye}</button>
-            <button type="button" class="icon-btn icon-btn--danger" data-remove="${i}" title="Hapus berkas" aria-label="Hapus ${a.name}">${ICONS.trash}</button>
+            <button type="button" class="icon-btn" data-preview="${i}" title="Pratinjau berkas" aria-label="Pratinjau ${escapeAttachmentHtml(a.name)}">${ICONS.eye}</button>
+            <button type="button" class="icon-btn icon-btn--danger" data-remove="${i}" title="Hapus berkas" aria-label="Hapus ${escapeAttachmentHtml(a.name)}">${ICONS.trash}</button>
           </div>
         </div>`;
     })
     .join("");
 }
 
-/* ===== UPLOAD: simulasi progress hingga 100% ===== */
+/* ===== PEMILIHAN LAMPIRAN LOKAL ===== */
 function uploadFile(file) {
-  if (e14CreatedSuratId !== null) {
-    showToast("Surat sudah dibuat. Gunakan file yang sama untuk retry.");
+  if (
+    e14Submitting ||
+    e14Saved ||
+    e14CreateUncertain ||
+    e14CreatedSuratId !== null
+  ) {
+    showToast("Lampiran tidak dapat diubah selama penyimpanan atau retry.");
     return;
   }
-  const item = { name: file.name, size: formatSize(file.size), progress: 0, done: false, file };
+
+  if (!(file instanceof File)) {
+    showToast("File lampiran tidak valid.");
+    return;
+  }
+
+  if (attachments.length >= 1) {
+    showToast("Maksimal satu lampiran. Hapus lampiran sebelumnya terlebih dahulu.");
+    return;
+  }
+
+  const item = {
+    name: file.name,
+    size: formatSize(file.size),
+    progress: 0,
+    done: false,
+    uploadState: "ready",
+    file
+  };
+
   attachments.push(item);
   renderAttachments();
-
-  const timer = setInterval(() => {
-    item.progress = Math.min(100, item.progress + Math.floor(Math.random() * 14) + 7);
-    renderAttachments();
-    if (item.progress >= 100) {
-      item.done = true;
-      clearInterval(timer);
-      renderAttachments();
-    }
-  }, 160);
 }
 
 /* Pilih file via tombol / link */
@@ -166,56 +234,45 @@ dropzone.addEventListener("drop", (e) => {
   if (e.dataTransfer.files.length > 0) uploadFile(e.dataTransfer.files[0]);
 });
 
-/* ===== AKSI LAMPIRAN: preview & hapus (modal) ===== */
-const backdrop = document.getElementById("modal-backdrop");
-const modalDesc = document.getElementById("modal-desc");
-let pendingRemove = null;
-
+/* ===== AKSI LAMPIRAN: preview & hapus ===== */
 document.getElementById("attachment-list").addEventListener("click", (event) => {
   const previewBtn = event.target.closest("[data-preview]");
   const removeBtn = event.target.closest("[data-remove]");
 
   if (previewBtn) {
-    const item = attachments[Number(previewBtn.dataset.preview)];
-    if (item.file) {
-      window.open(URL.createObjectURL(item.file), "_blank"); // pratinjau file asli
-    } else {
-      console.log("[demo] pratinjau lampiran:", item.name);
+    const index = Number(previewBtn.dataset.preview);
+    const item = attachments[index];
+
+    if (!item || !(item.file instanceof File)) {
+      showToast("File lampiran tidak tersedia.");
+      return;
     }
+
+    window.open(URL.createObjectURL(item.file), "_blank", "noopener");
+    return;
   }
 
   if (removeBtn) {
-    pendingRemove = Number(removeBtn.dataset.remove);
-    modalDesc.textContent = `Berkas "${attachments[pendingRemove].name}" akan dihapus dari daftar lampiran. Lanjutkan?`;
-    backdrop.classList.add("is-open");
-  }
-});
+    if (e14Submitting || e14Saved || e14CreateUncertain || e14CreatedSuratId !== null) {
+      showToast("Lampiran tidak dapat dihapus selama penyimpanan atau retry upload.");
+      return;
+    }
 
-document.getElementById("modal-cancel").addEventListener("click", () => {
-  backdrop.classList.remove("is-open");
-  pendingRemove = null;
-});
-backdrop.addEventListener("click", (event) => {
-  if (event.target === backdrop) {
-    backdrop.classList.remove("is-open");
-    pendingRemove = null;
+    const index = Number(removeBtn.dataset.remove);
+
+    if (!Number.isInteger(index) || !attachments[index]) {
+      return;
+    }
+
+    const item = attachments[index];
+
+    if (!window.confirm(`Hapus lampiran "${item.name}" dari daftar?`)) {
+      return;
+    }
+
+    attachments.splice(index, 1);
+    renderAttachments();
   }
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && backdrop.classList.contains("is-open")) {
-    backdrop.classList.remove("is-open");
-    pendingRemove = null;
-  }
-});
-document.getElementById("modal-confirm").addEventListener("click", () => {
-  if (e14CreatedSuratId !== null) {
-    showToast("Lampiran tidak dapat dihapus selama retry upload.");
-    return;
-  }
-  if (pendingRemove !== null) attachments.splice(pendingRemove, 1);
-  backdrop.classList.remove("is-open");
-  pendingRemove = null;
-  renderAttachments();
 });
 
 /* ===== VALIDASI INLINE ===== */
@@ -251,13 +308,7 @@ function validateForm() {
 /* ===== TOMBOL BAWAH ===== */
 const form = document.getElementById("form-surat");
 
-/* ===== E14: STATE UPLOAD & RETRY ===== */
-let e14CreatedSuratId = null;
-let e14UploadKey = null;
-let e14PendingFile = null;
-let e14Submitting = false;
-let e14Saved = false;
-let e14CreateUncertain = false;
+
 
 function e14LockFields(locked) {
   form.querySelectorAll("input, select, textarea").forEach((element) => {
@@ -273,6 +324,25 @@ function e14ResetState() {
   e14Submitting = false;
   e14Saved = false;
   e14CreateUncertain = false;
+}
+
+function setAttachmentUploadState(file, state, progress) {
+  const item = attachments.find(
+    (attachment) => attachment.file === file
+  );
+
+  if (!item) return;
+
+  item.uploadState = state;
+
+  item.progress = Math.max(
+    0,
+    Math.min(100, Number(progress) || 0)
+  );
+
+  item.done = state === "success";
+
+  renderAttachments();
 }
 
 function e14UploadLampiran(suratId, file, key) {
@@ -308,10 +378,19 @@ function e14UploadLampiran(suratId, file, key) {
         Math.round((event.loaded / event.total) * 100)
       );
 
+      setAttachmentUploadState(
+        file,
+        percentage >= 100 ? "confirming" : "uploading",
+        percentage
+      );
+
       console.log(`[E14] File terkirim: ${percentage}%`);
 
-      // 100% berarti transfer selesai,
-      // bukan konfirmasi file tersimpan di backend.
+      // Transfer 100% bukan konfirmasi penyimpanan.
+    };
+
+    xhr.upload.onload = () => {
+      setAttachmentUploadState(file, "confirming", 100);
     };
 
     xhr.onload = () => {
@@ -344,8 +423,24 @@ function e14UploadLampiran(suratId, file, key) {
       reject(new Error("Upload melebihi batas waktu."));
     };
 
+    xhr.onabort = () => {
+      reject(new Error("Upload dibatalkan."));
+    };
+
+    setAttachmentUploadState(file, "uploading", 0);
+
     xhr.send(body);
   });
+}
+
+/* ADM-03: Definite rejection of create request. */
+function e14IsDefiniteCreateRejection(error) {
+  return (
+    [400, 401, 403, 409, 422].includes(error?.status) &&
+    error?.data?.status === false &&
+    typeof error.data.message === "string" &&
+    error.data.message.trim() !== ""
+  );
 }
 
 async function kirimSuratMasuk(lalu) {
@@ -363,16 +458,18 @@ async function kirimSuratMasuk(lalu) {
     return;
   }
 
-  if (!(window.EOfficeAPI && EOfficeAPI.config.LIVE)) {
-    showToast("Surat berhasil disimpan (demo)");
-    lalu();
+  if (!(window.EOfficeAPI && EOfficeAPI.config?.LIVE)) {
+    showToast("API tidak tersedia atau mode LIVE tidak aktif. Surat belum disimpan.");
     return;
   }
 
   if (e14CreatedSuratId === null) {
-    const files = attachments
-      .filter((item) => item.done && item.file instanceof File)
-      .map((item) => item.file);
+    if (attachments.some((item) => !(item.file instanceof File))) {
+      showToast("Lampiran tidak valid. Pilih ulang file.");
+      return;
+    }
+
+    const files = attachments.map((item) => item.file);
 
     if (files.length > 1) {
       showToast("Surat Masuk hanya mendukung satu lampiran file.");
@@ -404,13 +501,51 @@ async function kirimSuratMasuk(lalu) {
   try {
     // Surat hanya dibuat satu kali.
     if (e14CreatedSuratId === null) {
+      /* ADM-03: Metadata validation before API request */
+      const metadataLimits = {
+        "nomor-agenda": 50,
+        "nomor-surat": 100,
+        "asal-surat": 255,
+        "perihal": 5000,
+      };
+
+      for (const [fieldId, limit] of Object.entries(metadataLimits)) {
+        const field = document.getElementById(fieldId);
+        const value = field.value.trim();
+
+        if (!value || Array.from(value).length > limit) {
+          showToast(`Data wajib diisi dan maksimal ${limit} karakter: ${fieldId}.`);
+          field.focus();
+          return;
+        }
+      }
+
+      for (const fieldId of ["tanggal-surat", "tanggal-diterima"]) {
+        const field = document.getElementById(fieldId);
+
+        if (!field.value || !field.checkValidity()) {
+          showToast("Tanggal surat dan tanggal diterima wajib valid.");
+          field.focus();
+          return;
+        }
+      }
+
+      const sifatSurat = document.getElementById("sifat-surat");
+
+      if (!["biasa", "penting", "segera"].includes(sifatSurat.value)) {
+        showToast("Sifat surat tidak valid atau belum didukung.");
+        sifatSurat.focus();
+        return;
+      }
+
       const payload = {
         no_agenda: document.getElementById("nomor-agenda").value.trim(),
         no_surat: document.getElementById("nomor-surat").value.trim(),
         tanggal: document.getElementById("tanggal-surat").value,
+        tanggal_diterima: document.getElementById("tanggal-diterima").value,
         asal: document.getElementById("asal-surat").value.trim(),
         perihal: document.getElementById("perihal").value.trim(),
-        klasifikasi: document.getElementById("sifat-surat").value,
+        sifat_surat: document.getElementById("sifat-surat").value,
         resort_id: document.getElementById("resort-surat").value
       };
 
@@ -419,16 +554,19 @@ async function kirimSuratMasuk(lalu) {
 
       const response = await EOfficeAPI.createSuratMasuk(payload);
 
-      if (!response?.status) {
-        e14CreateUncertain = false;
-        throw new Error(response?.message || "Gagal membuat surat masuk.");
+      if (response?.status !== true) {
+        throw new Error(
+          "Respons pembuatan surat tidak valid. Periksa daftar Surat Masuk."
+        );
       }
 
-      const newId = Number(
-        response.data?.id ??
-        response.data?.surat?.id ??
-        response.id
-      );
+      const rawId = response.data?.id;
+
+      const newId =
+        typeof rawId === "number" ||
+        (typeof rawId === "string" && /^[1-9][0-9]*$/.test(rawId))
+          ? Number(rawId)
+          : NaN;
 
       if (!Number.isSafeInteger(newId) || newId <= 0) {
         throw new Error(
@@ -462,6 +600,12 @@ async function kirimSuratMasuk(lalu) {
         e14UploadKey
       );
 
+      setAttachmentUploadState(
+        e14PendingFile,
+        "success",
+        100
+      );
+
       console.log("[E14] Upload dikonfirmasi backend.");
     }
 
@@ -474,7 +618,36 @@ async function kirimSuratMasuk(lalu) {
     }
 
   } catch (error) {
-    console.error("[E14] Simpan Surat Masuk gagal:", error);
+    if (
+      e14CreatedSuratId === null &&
+      e14CreateUncertain &&
+      e14IsDefiniteCreateRejection(error)
+    ) {
+      e14CreateUncertain = false;
+      e14PendingFile = null;
+      e14UploadKey = null;
+    }
+
+    if (e14CreatedSuratId !== null && e14PendingFile) {
+      const failedItem = attachments.find(
+        (item) => item.file === e14PendingFile
+      );
+
+      if (failedItem && !failedItem.done) {
+        setAttachmentUploadState(
+          e14PendingFile,
+          "failed",
+          failedItem.progress
+        );
+      }
+    }
+
+    console.error(
+      "[E14] Simpan Surat Masuk gagal.",
+      Number.isInteger(error?.status)
+        ? `HTTP ${error.status}`
+        : "Request atau respons tidak dapat dikonfirmasi."
+    );
 
     if (e14CreateUncertain) {
       showToast(
@@ -485,7 +658,11 @@ async function kirimSuratMasuk(lalu) {
         `${error.message} Surat sudah dibuat. Klik Simpan lagi untuk retry lampiran.`
       );
     } else {
-      showToast(error.message || "Gagal menyimpan surat.");
+      showToast(
+        e14IsDefiniteCreateRejection(error)
+          ? error.data.message
+          : error.message || "Gagal menyimpan surat."
+      );
     }
 
   } finally {
@@ -502,11 +679,7 @@ form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (e14CreatedSuratId === null && !validateForm()) return;
   kirimSuratMasuk(() => {
-    console.log("[demo] surat masuk disimpan:", {
-      agenda: document.getElementById("nomor-agenda").value,
-      nomor: document.getElementById("nomor-surat").value,
-      lampiran: attachments.filter((a) => a.done).length
-    });
+    console.log("[E14] Penyimpanan surat masuk selesai.");
   });
 });
 

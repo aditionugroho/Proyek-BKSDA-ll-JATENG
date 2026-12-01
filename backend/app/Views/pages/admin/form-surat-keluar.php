@@ -155,7 +155,7 @@ Form Surat Keluar - E-Office SKSDA
                   <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
                 </button>
               </div>
-              <div class="editor-body" id="editor-body" contenteditable="true" data-placeholder="Tuliskan ringkasan atau isi surat secara lengkap di sini..." role="textbox" aria-multiline="true" aria-label="Isi surat"></div>
+              <div class="editor-body" id="editor-body" contenteditable="plaintext-only" data-placeholder="Tuliskan ringkasan atau isi surat secara lengkap di sini..." role="textbox" aria-multiline="true" aria-label="Isi surat"></div>
             </div>
             <p class="form-hint">Gunakan format penulisan naskah dinas resmi sesuai tata naskah BKSDA.</p>
             <p class="form-error" id="editor-body-error" hidden>Wajib diisi</p>
@@ -166,9 +166,7 @@ Form Surat Keluar - E-Office SKSDA
             <label class="form-label" for="penandatangan">Penandatanganan <span class="req">*</span></label>
             <div class="input-wrap">
               <select id="penandatangan">
-                <option value="" selected disabled>Pilih Pejabat Penandatangan</option>
-                <option value="darmanto">Ir. Darmanto, M.Si. - Kepala Balai</option>
-                <option value="sari">Dra. Sari Wulandari - Sekretaris Balai</option>
+                <option value="">Memuat penandatangan...</option>
               </select>
             </div>
             <p class="form-error" id="penandatangan-error" hidden>Wajib dipilih</p>
@@ -184,7 +182,7 @@ Form Surat Keluar - E-Office SKSDA
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
               <div>
                 <p class="info-box-title">Informasi TTE</p>
-                <p class="info-box-text">Surat yang dikirim akan otomatis masuk ke antrean Tanda Tangan Elektronik (TTE) pejabat terkait melalui integrasi BSRE.</p>
+                <p class="info-box-text">Pemilihan pejabat mencatat penandatangan yang direncanakan. Proses tanda tangan elektronik belum terintegrasi.</p>
               </div>
             </div>
           </div>
@@ -209,14 +207,14 @@ Form Surat Keluar - E-Office SKSDA
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"></path></svg>
           </span>
           <p class="dropzone-title">Seret berkas ke sini atau klik untuk mengunggah</p>
-          <p class="dropzone-sub">PDF, JPG, PNG, DOCX - Maksimal 15MB per berkas</p>
+          <p class="dropzone-sub">PDF, JPG, PNG, DOCX - Maksimal 10 MB, satu lampiran</p>
           <button type="button" class="btn btn--outline" id="browse-btn">Pilih Berkas</button>
           <input type="file" id="file-input" accept=".pdf,.jpg,.jpeg,.png,.docx" hidden />
         </div>
 
         <!-- Daftar berkas terlampir -->
         <div class="attachment-section">
-          <h3 class="attachment-title">Berkas Terlampir (<span id="attachment-count">2</span>)</h3>
+          <h3 class="attachment-title">Berkas Terlampir (<span id="attachment-count">0</span>)</h3>
           <div id="attachment-list"></div>
         </div>
       </section>

@@ -13,6 +13,10 @@ const MAX_FOTO = 5;
 /* ===== STATE FOTO ===== */
 /* item: { file: File, url: dataURL/objectURL } */
 let fotoList = [];
+let laporanPending = null;
+let riwayat = [];
+let urlFotoRiwayat = null;
+let sedangMemuatFoto = false;
 
 /* ===== AMBIL & KOMPRES FOTO (canvas -> jpeg dataURL) ===== */
 function kompresFoto(file) {
@@ -53,12 +57,13 @@ function renderFoto() {
 }
 
 async function tambahFoto(fileList) {
+  if (laporanPending || document.getElementById("pt-submit").disabled) return;
   for (const file of Array.from(fileList)) {
     if (fotoList.length >= MAX_FOTO) {
       showToast(`Maksimal ${MAX_FOTO} foto per laporan`);
       break;
     }
-    if (!file.type.startsWith("image/")) {
+    if (!["image/jpeg", "image/png"].includes(file.type) || !file.size || file.size > 5 * 1024 * 1024) {
       showToast(`${file.name} bukan berkas gambar`);
       continue;
     }
@@ -96,20 +101,29 @@ document.getElementById("pt-dropzone").addEventListener("drop", async (e) => {
 document.getElementById("pt-foto-grid").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-hapus]");
   if (!btn) return;
+  if (laporanPending || document.getElementById("pt-submit").disabled) return;
   fotoList.splice(Number(btn.dataset.hapus), 1);
   renderFoto();
 });
 
 /* ===== LIGHTBOX ===== */
+const lightbox = document.getElementById("pt-lightbox");
+const lightboxImg = document.getElementById("pt-lightbox-img");
 function bukaLightbox(src) {
-  document.getElementById("pt-lightbox-img").src = src;
-  document.getElementById("pt-lightbox").hidden = false;
+  lightboxImg.src = src;
+  if (!lightbox.open) lightbox.showModal();
 }
-document.getElementById("pt-lightbox").addEventListener("click", (e) => {
-  if (e.target.id !== "pt-lightbox-img") e.currentTarget.hidden = true;
+function tutupFotoRiwayat() {
+  if (lightbox.open) lightbox.close();
+  lightboxImg.removeAttribute("src");
+  bersihkanUrlFotoRiwayat();
+}
+lightbox.addEventListener("click", (e) => {
+  if (e.target === lightbox || e.target.id === "pt-lightbox-close") tutupFotoRiwayat();
 });
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") document.getElementById("pt-lightbox").hidden = true;
+lightbox.addEventListener("cancel", (e) => {
+  e.preventDefault();
+  tutupFotoRiwayat();
 });
 
 /* ===== VALIDASI ===== */
@@ -133,7 +147,9 @@ function setError(id, show) {
 document.getElementById("pt-catatan").addEventListener("input", () => setError("catatan", false));
 
 /* ===== RIWAYAT ===== */
-let riwayat = [];
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
 
 async function muatRiwayat() {
   const tbody = document.getElementById("pt-tbody");
@@ -160,24 +176,22 @@ async function muatRiwayat() {
     .map((l) => {
       const tgl = new Date(l.tanggal).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
       const fotoBadge = l.foto && l.foto.length
-        ? `<span class="pt-foto-mini" data-galeri="${l.id}">&#128247; ${l.foto.length} foto</span>`
+        ? `<span class="pt-foto-mini" data-galeri="${escapeHtml(l.id)}">&#128247; ${l.foto.length} foto</span>`
         : '<span class="pt-sub">—</span>';
       const statusTone = l.status === "Direview" ? "green" : "blue";
       return `
         <tr>
           <td>${tgl}</td>
-          <td><strong>${l.resort}</strong></td>
-          <td>${l.catatan.length > 60 ? l.catatan.slice(0, 60) + "…" : l.catatan}</td>
+          <td><strong>${escapeHtml(l.resort)}</strong></td>
+          <td>${escapeHtml(String(l.catatan ?? "").length > 60 ? String(l.catatan ?? "").slice(0, 60) + "…" : l.catatan)}</td>
           <td>${fotoBadge}</td>
-          <td><span class="pt-badge pt-badge--${statusTone}">${l.status}</span></td>
+          <td><span class="pt-badge pt-badge--${statusTone}">${escapeHtml(l.status)}</span></td>
         </tr>`;
     })
     .join("");
 }
 
 /* Klik badge foto -> ambil foto privat dan tampilkan lightbox */
-let urlFotoRiwayat = null;
-let sedangMemuatFoto = false;
 
 function bersihkanUrlFotoRiwayat() {
   if (urlFotoRiwayat) {
@@ -221,26 +235,6 @@ document.getElementById("pt-tbody").addEventListener("click", async (e) => {
   }
 });
 
-function tutupFotoRiwayat() {
-  const lightbox = document.getElementById("pt-lightbox");
-
-  if (lightbox.hidden) {
-    document.getElementById("pt-lightbox-img").removeAttribute("src");
-    bersihkanUrlFotoRiwayat();
-  }
-}
-
-document.getElementById("pt-lightbox")
-  .addEventListener("click", () => {
-    setTimeout(tutupFotoRiwayat, 0);
-  });
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
-    setTimeout(tutupFotoRiwayat, 0);
-  }
-});
-
 /* ===== PETUGAS DARI SESI (untuk info & filter mock) ===== */
 function petugasSaya() {
   try {
@@ -252,7 +246,6 @@ function petugasSaya() {
 }
 
 /* ===== SUBMIT ===== */
-let laporanPending = null;
 
 document.getElementById("pt-form").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -264,61 +257,39 @@ document.getElementById("pt-form").addEventListener("submit", async (e) => {
   let valid = true;
   if (!tanggal) { setError("tanggal", true); valid = false; }
   if (!resort) { setError("resort", true); valid = false; }
-  if (!catatan) { setError("catatan", true); valid = false; }
+  if (!catatan || new TextEncoder().encode(catatan).length > 65535) { setError("catatan", true); valid = false; }
   if (!valid) return;
 
   const btn = document.getElementById("pt-submit");
   const live = window.EOfficeAPI && EOfficeAPI.config.LIVE;
 
+  if (btn.disabled) return;
   btn.disabled = true;
   btn.textContent = "Mengirim...";
 
   try {
-    if (!live) {
-      await EOfficeAPI.createLaporanPatroli({
-        tanggal,
-        resort,
-        catatan,
-        foto: fotoList.map(f => f.url)
-      });
-    } else {
-      if (!laporanPending) {
-        const hasil = await EOfficeAPI.createLaporanPatroli({
-          tanggal,
-          resort,
-          catatan,
-          lokasi: resort
-        });
-
-        const laporanId = Number(hasil?.data?.id);
-
-        if (!Number.isInteger(laporanId) || laporanId < 1) {
-          throw new Error("Laporan tersimpan tetapi ID tidak ditemukan. Periksa riwayat sebelum mencoba lagi.");
-        }
-
-        laporanPending = {
-          id: laporanId,
-          tanggal,
-          resort,
-          catatan,
-          sisaFoto: fotoList.map(f => f.file)
-        };
-      } else if (
-        laporanPending.tanggal !== tanggal ||
-        laporanPending.resort !== resort ||
-        laporanPending.catatan !== catatan
-      ) {
-        throw new Error("Selesaikan upload laporan sebelumnya sebelum mengubah formulir.");
-      }
-
-      while (laporanPending.sisaFoto.length > 0) {
-        const file = laporanPending.sisaFoto[0];
-        await EOfficeAPI.uploadFotoPatroli(laporanPending.id, file);
-        laporanPending.sisaFoto.shift();
-      }
-
-      laporanPending = null;
+    if (!live) throw new Error("Pengiriman laporan hanya tersedia pada mode LIVE.");
+    if (!laporanPending) {
+      laporanPending = { id: null, tanggal, resort, catatan,
+        uuid: crypto.randomUUID(),
+        sisaFoto: fotoList.map(f => ({file: f.file, uuid: crypto.randomUUID()})) };
     }
+    if (laporanPending.tanggal !== tanggal || laporanPending.resort !== resort || laporanPending.catatan !== catatan) {
+      throw new Error("Selesaikan pengiriman sebelumnya sebelum mengubah formulir.");
+    }
+    if (!laporanPending.id) {
+      const hasil = await EOfficeAPI.createLaporanPatroli({tanggal, resort, catatan, lokasi: resort, client_uuid: laporanPending.uuid});
+      const id = Number(hasil?.data?.id);
+      if (hasil?.status !== true || !Number.isInteger(id) || id < 1) throw new Error("Respons laporan tidak valid.");
+      laporanPending.id = id;
+    }
+    while (laporanPending.sisaFoto.length) {
+      const item = laporanPending.sisaFoto[0];
+      const hasil = await EOfficeAPI.uploadFotoPatroli(laporanPending.id, item.file, item.uuid);
+      if (hasil?.status !== true) throw new Error("Respons upload tidak valid.");
+      laporanPending.sisaFoto.shift();
+    }
+    laporanPending = null;
 
     showToast("Laporan patroli berhasil dikirim.");
 
@@ -333,7 +304,7 @@ document.getElementById("pt-form").addEventListener("submit", async (e) => {
 
     await muatRiwayat();
   } catch (err) {
-    if (laporanPending) {
+    if (laporanPending?.id) {
       showToast(
         "Laporan sudah tersimpan (ID " + laporanPending.id +
         "). Upload foto belum selesai. Klik Kirim lagi untuk melanjutkan."

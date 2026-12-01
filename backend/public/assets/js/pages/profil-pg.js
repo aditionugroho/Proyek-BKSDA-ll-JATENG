@@ -1,5 +1,5 @@
-/* ============================================
-   PROFIL PEGAWAI — E-Office SKSDA
+﻿/* ============================================
+   PROFIL PEGAWAI â€” E-Office SKSDA
    Data dari mock/sessionStorage, toggle edit
    email & telepon, modal password, logout
    ============================================ */
@@ -7,13 +7,8 @@
 import { showToast } from "../components/toast.js";
 import { openModal } from "../components/modal.js";
 
-/* ===== DATA PROFIL: diisi loadProfil() — API saat LIVE, mock saat belum ===== */
-const PROFILE_MOCK = {
-  nama: "Ahmad Susanto, S.Hut.",
-  nip: "NIP. 19850412 201012 1 003",
-  email: "ahmad.susanto@menlhk.go.id",
-  telepon: "+62 812 3456 7890"
-};
+/* ===== DATA PROFIL: diisi loadProfil() â€” API saat LIVE, mock saat belum ===== */
+
 
 let PROFILE = {
   nama: "Belum tersedia",
@@ -40,7 +35,17 @@ async function loadProfil() {
 
     const p = response.data;
 
+    if (
+      p.role !== "staf" ||
+      !Number.isSafeInteger(Number(p.id)) ||
+      Number(p.id) < 1
+    ) {
+      throw new Error("Identitas Staff tidak valid.");
+    }
+
     return {
+      avatarSupported: p.avatar_supported === true,
+      avatarAvailable: p.avatar_available === true,
       nama: String(p.nama || "Belum tersedia"),
       jabatan: String(p.jabatan || "Belum tersedia"),
       statusAkun: Number(p.status) === 1 ? "Aktif" : "Nonaktif",
@@ -51,10 +56,11 @@ async function loadProfil() {
     };
   }
 
-  return { ...PROFILE_MOCK };
+  throw new Error("Backend tidak aktif.");
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^\+?[0-9 ()-]{7,20}$/;
 
 /* ===== Elemen ===== */
 const editBtn = document.getElementById("btn-edit");
@@ -63,6 +69,8 @@ const emailInput = document.getElementById("pgpr-email");
 const teleponInput = document.getElementById("pgpr-telepon");
 
 let editMode = false;
+editBtn.disabled = true;
+document.getElementById("btn-password").disabled = true;
 
 /* ===== ISI DATA AWAL ===== */
 function applyProfile() {
@@ -70,7 +78,7 @@ function applyProfile() {
   document.getElementById("pgpr-nip").textContent = PROFILE.nip;
   emailInput.value = PROFILE.email;
   teleponInput.value = PROFILE.telepon;
-  updateAvatar();
+  void updateAvatar();
 
   document.getElementById("pgpr-jabatan").textContent =
     PROFILE.jabatan || "Belum tersedia";
@@ -85,7 +93,12 @@ function applyProfile() {
 }
 
 /* Inisial avatar mengikuti profil yang sedang login. */
-function updateAvatar() {
+let avatarGeneration = 0;
+let avatarUrl = null;
+window.addEventListener("pagehide", () => { if (avatarUrl) URL.revokeObjectURL(avatarUrl); });
+async function updateAvatar() {
+  const generation = ++avatarGeneration;
+  if (avatarUrl) { URL.revokeObjectURL(avatarUrl); avatarUrl = null; }
   const nama = String(PROFILE.nama || "").trim();
 
   const inisial = nama
@@ -98,7 +111,17 @@ function updateAvatar() {
     .toUpperCase();
 
   document.getElementById("pgpr-avatar").textContent =
-    inisial && inisial !== "Belum tersedia" ? inisial : "ST";
+    nama && nama !== "Belum tersedia" ? inisial : "â€”";
+  if (PROFILE.avatarSupported && PROFILE.avatarAvailable) {
+    try {
+      const blob = await EOfficeAPI.getAvatar();
+      if (generation !== avatarGeneration) return;
+      avatarUrl = URL.createObjectURL(blob);
+      const img = document.createElement("img"); img.src = avatarUrl; img.alt = "Foto profil";
+      img.style.cssText = "width:100%;height:100%;object-fit:cover;border-radius:50%";
+      document.getElementById("pgpr-avatar").replaceChildren(img);
+    } catch { showToast("Foto profil gagal dimuat."); }
+  }
 }
 
 /* ===== MODE EDIT (email & telepon saja) ===== */
@@ -132,6 +155,15 @@ editBtn.addEventListener("click", async () => {
     return;
   }
 
+  if (
+    telepon.length > 20 ||
+    (telepon && !PHONE_RE.test(telepon))
+  ) {
+    errorEl.textContent = "Nomor telepon tidak valid.";
+    errorEl.hidden = false;
+    return;
+  }
+
   errorEl.hidden = true;
 
   // Mencegah pengguna menekan Simpan berkali-kali.
@@ -153,8 +185,7 @@ editBtn.addEventListener("click", async () => {
       PROFILE.email = String(response.data.email || "");
       PROFILE.telepon = String(response.data.telepon || "");
     } else {
-      PROFILE.email = email;
-      PROFILE.telepon = telepon;
+      throw new Error("Backend tidak aktif.");
     }
 
     applyProfile();
@@ -292,6 +323,8 @@ document.getElementById("btn-logout").addEventListener("click", () => {
 async function init() {
   try {
     PROFILE = await loadProfil();
+    editBtn.disabled = false;
+    document.getElementById("btn-password").disabled = false;
   } catch (error) {
     console.error("Gagal memuat profil Staf:", error);
 

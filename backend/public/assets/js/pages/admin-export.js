@@ -78,34 +78,41 @@ const ICONS = {
 };
 
 /* ===== TOAST ===== */
-const toast = document.getElementById("toast");
-const toastText = document.getElementById("toast-text");
-let toastTimer = null;
+import { showToast } from "../components/toast.js";
+import { checkAuth } from "../auth.js";
 
-function showToast(text) {
-  toastText.textContent = text;
-  toast.classList.add("is-show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("is-show"), 3000);
+function escapeHtml(value) {
+  return String(value ?? "").replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 }
+function ownValue(map, key) {
+  return Object.prototype.hasOwnProperty.call(map, key) ? map[key] : "";
+}
+function validDownloadId(id) {
+  return (typeof id === "number" && Number.isSafeInteger(id) && id > 0) ||
+    (typeof id === "string" && /^[1-9][0-9]*$/.test(id));
+}
+const TONE_CLASS = { green: "green", blue: "blue" };
+const FORMAT_ICON = { PDF: "pdf", XLSX: "xlsx", CSV: "csv" };
 
 /* ===== RENDER: stat card ===== */
 function renderStats() {
   document.getElementById("stats-grid").innerHTML = STATS.map((s) => {
-    const badge = s.badge ? `<span class="stat-badge stat-badge--${s.badge.tone}">${s.badge.text}</span>` : "";
+    const badge = s.badge ? `<span class="stat-badge stat-badge--${ownValue(TONE_CLASS, s.badge.tone)}">${escapeHtml(s.badge.text)}</span>` : "";
     const footRight = s.footDot
-      ? `<span class="stat-foot-right" style="color:var(--color-success)"><span class="stat-dot"></span>${s.footDot}</span>`
-      : `<span class="stat-foot-right">${s.footRight || ""}</span>`;
+      ? `<span class="stat-foot-right" style="color:var(--color-success)"><span class="stat-dot"></span>${escapeHtml(s.footDot)}</span>`
+      : `<span class="stat-foot-right">${escapeHtml(s.footRight || "")}</span>`;
     return `
       <article class="stat-card">
-        <p class="stat-label">${s.label}</p>
+        <p class="stat-label">${escapeHtml(s.label)}</p>
         <div class="stat-value-row">
-          <span class="stat-value">${s.value}</span>
+          <span class="stat-value">${escapeHtml(s.value)}</span>
           ${badge}
         </div>
-        <p class="stat-sub">${s.sub}</p>
+        <p class="stat-sub">${escapeHtml(s.sub)}</p>
         <div class="stat-foot">
-          <span class="stat-foot-text">${s.foot}</span>
+          <span class="stat-foot-text">${escapeHtml(s.foot)}</span>
           ${footRight}
         </div>
       </article>`;
@@ -116,13 +123,13 @@ function renderStats() {
 function renderPickCards() {
   document.getElementById("pick-grid").innerHTML = EXPORTS.map((e) => `
     <article class="pick-card">
-      <span class="pick-badge-top">${e.badgeTop}</span>
-      <span class="pick-icon">${ICONS[e.icon]}</span>
-      <h3 class="pick-title">${e.title}</h3>
-      <p class="pick-desc">${e.desc}</p>
+      <span class="pick-badge-top">${escapeHtml(e.badgeTop)}</span>
+      <span class="pick-icon">${ownValue(ICONS, e.icon)}</span>
+      <h3 class="pick-title">${escapeHtml(e.title)}</h3>
+      <p class="pick-desc">${escapeHtml(e.desc)}</p>
       <div class="pick-foot">
-        <span class="pick-foot-left">${ICONS[e.footIcon]}${e.footText}</span>
-        <button type="button" class="pick-link" data-export="${e.id}">${e.link} &rarr;</button>
+        <span class="pick-foot-left">${ownValue(ICONS, e.footIcon)}${escapeHtml(e.footText)}</span>
+        <button type="button" class="pick-link" data-export="${escapeHtml(e.id)}">${escapeHtml(e.link)} &rarr;</button>
       </div>
     </article>`).join("");
 }
@@ -164,17 +171,17 @@ function renderTable() {
       <tr>
         <td>
           <span class="cell-name">
-            <span class="cell-name-icon cell-name-icon--${r.format.toLowerCase()}">${ICONS.file}</span>
-            ${r.nama}
+            <span class="cell-name-icon cell-name-icon--${ownValue(FORMAT_ICON, r.format)}">${ICONS.file}</span>
+            ${escapeHtml(r.nama)}
           </span>
         </td>
-        <td><span class="cell-text">${r.jenis}</span></td>
-        <td><span class="cell-text">${r.periode}</span></td>
-        <td><span class="badge ${FORMAT_CLASS[r.format]}">${r.format}</span></td>
-        <td><span class="cell-text">${r.oleh}</span></td>
-        <td><span class="cell-text">${r.tanggal}</span></td>
-        <td><span class="badge ${STATUS_CLASS[r.status]}">${r.status}</span></td>
-        <td class="th-actions"><button type="button" class="download-link" data-download="${r.id}">Unduh</button></td>
+        <td><span class="cell-text">${escapeHtml(r.jenis)}</span></td>
+        <td><span class="cell-text">${escapeHtml(r.periode)}</span></td>
+        <td><span class="badge ${ownValue(FORMAT_CLASS, r.format)}">${escapeHtml(r.format)}</span></td>
+        <td><span class="cell-text">${escapeHtml(r.oleh)}</span></td>
+        <td><span class="cell-text">${escapeHtml(r.tanggal)}</span></td>
+        <td><span class="badge ${ownValue(STATUS_CLASS, r.status)}">${escapeHtml(r.status)}</span></td>
+        <td class="th-actions"><button type="button" class="download-link" data-download="${escapeHtml(r.id)}">Buat ulang</button></td>
       </tr>`
     )
     .join("");
@@ -197,28 +204,39 @@ document.getElementById("filter-kategori").addEventListener("change", (event) =>
 });
 
 /* Tombol Segarkan: sinkron ulang waktu */
-document.getElementById("btn-refresh").addEventListener("click", () => {
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  const bulan = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-  document.getElementById("sync-text").textContent =
-    `Data sinkron terakhir: ${pad(now.getDate())} ${bulan[now.getMonth()]} ${now.getFullYear()}, ${pad(now.getHours())}:${pad(now.getMinutes())} WIB`;
-  renderTable();
-  showToast("Memuat data terbaru...");
+document.getElementById("btn-refresh").addEventListener("click", async (event) => {
+  const btn = event.currentTarget;
+  if (btn.disabled) return;
+
+  btn.disabled = true;
+
+  try {
+    if (await muatUlang()) {
+      showToast("Data berhasil disegarkan.");
+    }
+  } finally {
+    btn.disabled = false;
+  }
 });
 
 /* Unduh ulang laporan */
 tbody.addEventListener("click", async (event) => {
   const btn = event.target.closest("[data-download]");
-  if (!btn) return;
+  if (!btn || btn.disabled) return;
+  const id = btn.dataset.download;
+  if (!validDownloadId(id)) {
+    showToast("ID riwayat tidak valid.", "error");
+    return;
+  }
+  if (!window.confirm("File akan dibuat ulang menggunakan data database saat ini, bukan salinan file pada tanggal riwayat. Lanjutkan?")) return;
 
   btn.disabled = true;
 
   try {
-    await EOfficeAPI.downloadExport(btn.dataset.download);
+    await EOfficeAPI.downloadExport(id);
     showToast("File berhasil diunduh.");
   } catch (e) {
-    showToast(e.message || "Gagal mengunduh laporan.");
+    showToast(e.message || "Gagal mengunduh laporan.", "error");
   } finally {
     btn.disabled = false;
   }
@@ -228,21 +246,36 @@ tbody.addEventListener("click", async (event) => {
 const backdrop = document.getElementById("modal-backdrop");
 const modalTitle = document.getElementById("modal-title");
 let pendingExport = null;
+let exportInFlight = false;
+let modalTrigger = null;
+const generateButton = document.getElementById("modal-generate");
+const cancelButton = document.getElementById("modal-cancel");
 
 
 
 document.getElementById("pick-grid").addEventListener("click", (event) => {
   const btn = event.target.closest("[data-export]");
   if (!btn) return;
+  if (exportInFlight) return;
   pendingExport = EXPORTS.find((e) => e.id === btn.dataset.export);
+  if (!pendingExport) return;
+  modalTrigger = btn;
   modalTitle.textContent = `Export ${pendingExport.title}`;
   document.querySelector('input[name="format"][value="PDF"]').checked = true;
+  backdrop.inert = false;
   backdrop.classList.add("is-open");
+  backdrop.querySelector('input[name="format"]:checked').focus();
 });
 
 function closeModal() {
+  if (exportInFlight) return;
   backdrop.classList.remove("is-open");
+  backdrop.inert = true;
   pendingExport = null;
+  if (modalTrigger && modalTrigger.isConnected) {
+    modalTrigger.focus();
+  }
+  modalTrigger = null;
 }
 
 document.getElementById("modal-cancel").addEventListener("click", closeModal);
@@ -258,78 +291,207 @@ let STATS = [];
 let EXPORTS = [];
 let REPORTS = [];
 
+function validateExportResponse(res) {
+  const invalid = () => {
+    throw new Error("Respons data export tidak valid.");
+  };
+
+  const isRecord = (value) =>
+    value !== null &&
+    typeof value === "object" &&
+    !Array.isArray(value);
+
+  const hasFields = (record, fields) =>
+    isRecord(record) &&
+    fields.every((field) => typeof record[field] === "string");
+
+  if (!isRecord(res)) invalid();
+
+  for (const key of ["stats", "exports", "reports"]) {
+    if (!Object.prototype.hasOwnProperty.call(res, key) ||
+        !Array.isArray(res[key])) {
+      invalid();
+    }
+  }
+
+  for (const stat of res.stats) {
+    if (!hasFields(stat, ["label", "sub", "foot"]) ||
+        !["string", "number"].includes(typeof stat.value) ||
+        (typeof stat.value === "number" &&
+         !Number.isFinite(stat.value))) {
+      invalid();
+    }
+
+    if (stat.badge != null &&
+        !hasFields(stat.badge, ["tone", "text"])) {
+      invalid();
+    }
+
+    for (const field of ["footDot", "footRight"]) {
+      if (stat[field] != null &&
+          typeof stat[field] !== "string") {
+        invalid();
+      }
+    }
+  }
+
+  for (const item of res.exports) {
+    if (!hasFields(item, [
+      "id", "icon", "badgeTop", "title", "desc",
+      "footIcon", "footText", "link"
+    ])) {
+      invalid();
+    }
+  }
+
+  for (const report of res.reports) {
+    if (!hasFields(report, [
+      "nama", "jenis", "periode", "format",
+      "oleh", "tanggal", "status"
+    ])) {
+      invalid();
+    }
+
+    const id = report.id;
+
+    if (!(
+      (typeof id === "number" &&
+       Number.isSafeInteger(id) && id > 0) ||
+      (typeof id === "string" &&
+       /^[1-9][0-9]*$/.test(id))
+    )) {
+      invalid();
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(
+      FORMAT_CLASS, report.format
+    )) {
+      invalid();
+    }
+  }
+
+  return {
+    stats: res.stats,
+    exports: res.exports,
+    reports: res.reports
+  };
+}
+
 async function loadData() {
+  if (!checkAuth("admin")) {
+    throw new Error("Akses Administrator diperlukan.");
+  }
+
   if (window.EOfficeAPI && EOfficeAPI.config.LIVE) {
     const res = await EOfficeAPI.getExport();
-    return {
-      stats: res.stats || [],
-      exports: res.exports || [],
-      reports: res.reports || []
-    };
+    return validateExportResponse(res);
   }
-  return { stats: STATS_MOCK, exports: EXPORTS_MOCK, reports: REPORTS_MOCK };
+  throw new Error("API Export tidak tersedia.");
 }
 
 async function muatUlang() {
+  const previous = {
+    stats: STATS,
+    exports: EXPORTS,
+    reports: REPORTS
+  };
+
+  const syncElement = document.getElementById("sync-text");
+  const previousSync = syncElement.textContent;
+  let stateChanged = false;
+
   try {
     const res = await loadData();
+
+    const syncTime = new Intl.DateTimeFormat("id-ID", {
+      timeZone: "Asia/Jakarta",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(new Date());
+
     STATS = res.stats;
     EXPORTS = res.exports;
     REPORTS = res.reports;
+    stateChanged = true;
+
+    renderStats();
+    renderPickCards();
+    renderTable();
+
+    syncElement.textContent =
+      `Data sinkron terakhir: ${syncTime} WIB`;
+
+    return true;
   } catch (e) {
+    STATS = previous.stats;
+    EXPORTS = previous.exports;
+    REPORTS = previous.reports;
+
+    if (stateChanged) {
+      try {
+        renderStats();
+        renderPickCards();
+        renderTable();
+        syncElement.textContent = previousSync;
+      } catch (renderError) {
+        console.error(
+          "Gagal memulihkan tampilan export:", renderError
+        );
+      }
+    }
+
     console.error("Gagal memuat data export:", e);
-    STATS = []; EXPORTS = []; REPORTS = [];
-    showToast('Gagal memuat data: ' + e.message);
+    showToast(
+      "Gagal memuat data: " +
+      (e.message || "Terjadi kesalahan."),
+      "error"
+    );
+    return false;
   }
-  renderStats();
-  renderPickCards();
-  renderTable();
 }
 
 /* Generate: LIVE via API, mock tambah baris lokal */
-document.getElementById("modal-generate").addEventListener("click", () => {
-  if (!pendingExport) return;
+generateButton.addEventListener("click", async () => {
+  if (!pendingExport || exportInFlight) return;
 
   const format = document.querySelector('input[name="format"]:checked').value;
 
   if (window.EOfficeAPI && EOfficeAPI.config.LIVE) {
-    EOfficeAPI.createExport({ jenis: pendingExport.id, format: format })
-      .then(() => {
-        closeModal();
-        showToast("File berhasil diunduh.");
-        return muatUlang();
-      })
-      .catch((e) => showToast(e.message || "Gagal membuat export."));
+    exportInFlight = true;
+    generateButton.disabled = true;
+    cancelButton.disabled = true;
+    generateButton.textContent = "Memproses...";
+
+    try {
+      await EOfficeAPI.createExport({
+        jenis: pendingExport.id,
+        format: format
+      });
+
+      exportInFlight = false;
+      closeModal();
+      showToast("File berhasil diunduh.");
+      await muatUlang();
+    } catch (e) {
+      showToast(e.message || "Gagal membuat export.", "error");
+    } finally {
+      exportInFlight = false;
+      generateButton.disabled = false;
+      cancelButton.disabled = false;
+      generateButton.textContent = "Generate & Unduh";
+    }
+
     return;
   }
 
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  const bulan = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
-  const tanggalLabel = `${pad(now.getDate())} ${bulan[now.getMonth()]} ${now.getFullYear()}`;
-
-  REPORTS.unshift({
-    id: Date.now(),
-    nama: `Export ${pendingExport.title} ${tanggalLabel}`,
-    jenis: pendingExport.id,
-    periode: tanggalLabel,
-    format,
-    oleh: "Admin Sistem",
-    tanggal: tanggalLabel,
-    status: "Diproses"
-  });
-  REPORTS.pop(); // jaga daftar tetap ringkas
-
-  // Reset filter agar baris baru terlihat
-  currentMode = "aktif";
-  currentKategori = "all";
-  document.querySelectorAll(".tab-pill").forEach((t) => t.classList.toggle("is-active", t.dataset.mode === "aktif"));
-  document.getElementById("filter-kategori").value = "all";
-  renderTable();
-
-  closeModal();
-  showToast("File berhasil diunduh.");
+  showToast("API Export tidak tersedia.", "error");
 });
 
-/* ===== Inisialisasi: muat data dulu, baru render ===== */
-muatUlang();
+/* ===== Inisialisasi: hanya untuk Administrator ===== */
+if (checkAuth("admin")) {
+  muatUlang();
+}

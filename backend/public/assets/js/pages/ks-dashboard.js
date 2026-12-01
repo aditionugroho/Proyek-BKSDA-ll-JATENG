@@ -404,6 +404,7 @@ async function initDashboardKS() {
 }
 
 function start() {
+  if (!verifyRole()) return;
   initRunningText("kepala-seksi");
   listenRunningText("kepala-seksi");
   initDashboardKS();

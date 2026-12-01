@@ -48,7 +48,7 @@ Direktori Staf - E-Office SKSDA
         <select id="st-status" class="st-select" aria-label="Filter status">
           <option value="all">Semua Status</option>
           <option value="AKTIF">Aktif</option>
-          <option value="CUTI">Cuti</option>
+          <option value="NONAKTIF">Nonaktif</option>
         </select>
         <select id="st-jabatan" class="st-select" aria-label="Filter jabatan">
           <option value="all">Semua Jabatan</option>
@@ -56,7 +56,7 @@ Direktori Staf - E-Office SKSDA
         <button type="button" class="st-reset" id="st-reset">&#10227; Reset</button>
 
         <div class="st-filters-right">
-          <span class="st-count" id="st-count">8 dari 12 staf</span>
+          <span class="st-count" id="st-count">Memuat data staf...</span>
           <div class="st-toggle" role="tablist" aria-label="Mode tampilan">
             <button type="button" class="st-toggle-pill is-active" data-mode="tabel">Tabel</button>
             <button type="button" class="st-toggle-pill" data-mode="grid">Grid</button>
@@ -88,7 +88,7 @@ Direktori Staf - E-Office SKSDA
 
       <!-- Footer -->
       <div class="st-foot">
-        <span class="st-showing" id="st-showing">Menampilkan 1-8 dari 12 staf seksi</span>
+        <span class="st-showing" id="st-showing">Memuat data...</span>
         <div class="st-pagination">
           <button type="button" class="st-page-nav" id="st-prev" disabled>&#8249; Sebelumnya</button>
           <button type="button" class="st-page-num is-active" data-page="1">1</button>

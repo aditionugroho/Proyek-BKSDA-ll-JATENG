@@ -228,6 +228,185 @@ class DokumenController extends BaseController
             ];
         }
 
+        // PG02-PF06-CONTENT-VALIDATION
+        $tmpPath = $file->getTempName();
+
+        if (!$file->isValid() ||
+            !is_string($tmpPath) ||
+            !is_file($tmpPath) ||
+            !is_readable($tmpPath) ||
+            (int) $file->getSize() <= 0) {
+            return [null, "Lampiran tidak valid atau kosong."];
+        }
+
+        $contentValid = false;
+
+        try {
+            if (!class_exists(\finfo::class)) {
+                return [null, "Validasi lampiran tidak tersedia."];
+            }
+
+            $finfo = new \finfo(FILEINFO_MIME_TYPE);
+            $mime = $finfo->file($tmpPath);
+            $header = file_get_contents($tmpPath, false, null, 0, 16);
+
+            if (!is_string($mime) || !is_string($header)) {
+                return [null, "Konten lampiran tidak dapat diperiksa."];
+            }
+
+            switch ($ekstensi) {
+                case "pdf":
+                    // PG02-REM03-T17
+                    $pdf = file_get_contents($tmpPath);
+                    $contentValid = false;
+
+                    if ($mime === "application/pdf"
+                        && is_string($pdf)
+                        && preg_match("/\A%PDF-(?:1\.[0-7]|2\.0)(?:\r\n|\r|\n)/", $pdf)
+                        && preg_match("/startxref\s+([0-9]+)\s+%%EOF\s*\z/", $pdf, $xrefMatch)) {
+
+                        $xrefOffset = (int) $xrefMatch[1];
+
+                        if ($xrefOffset > 0 && $xrefOffset < strlen($pdf)) {
+                            $xrefSection = substr($pdf, $xrefOffset, 4096);
+
+                            $classicXref = preg_match("/\Axref(?:\s|$)/", $xrefSection) === 1;
+
+                            $streamXref = preg_match("/\A[0-9]+\s+[0-9]+\s+obj\b/", $xrefSection) === 1
+                                && preg_match("/\/Type\s*\/XRef\b/", $xrefSection) === 1;
+
+                            $contentValid = $classicXref || $streamXref;
+                        }
+                    }
+                    break;
+
+                case "doc":
+                    $contentValid = in_array($mime, [
+                        "application/msword",
+                        "application/vnd.ms-word"
+                    ], true)
+                        && str_starts_with($header, hex2bin("D0CF11E0A1B11AE1"));
+                    break;
+
+                case "docx":
+                    if (in_array($mime, [
+                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                        "application/zip"
+                    ], true) && class_exists(\ZipArchive::class)) {
+                        $zip = new \ZipArchive();
+                        if ($zip->open($tmpPath, \ZipArchive::CHECKCONS) === true) {
+                            try {
+                                // PG02-REM03-T18
+                                $contentValid = class_exists(\DOMDocument::class);
+
+                                $requiredParts = [
+                                    "[Content_Types].xml" => [
+                                        "Types",
+                                        ["http://schemas.openxmlformats.org/package/2006/content-types"]
+                                    ],
+                                    "_rels/.rels" => [
+                                        "Relationships",
+                                        ["http://schemas.openxmlformats.org/package/2006/relationships"]
+                                    ],
+                                    "word/document.xml" => [
+                                        "document",
+                                        [
+                                            "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+                                            "http://purl.oclc.org/ooxml/wordprocessingml/main"
+                                        ]
+                                    ]
+                                ];
+
+                                for ($i = 0; $i < $zip->numFiles; $i++) {
+                                    $entryName = $zip->getNameIndex($i);
+                                    if (!is_string($entryName)
+                                        || preg_match("~(?:^|/)vbaProject\.bin$~i", $entryName)) {
+                                        $contentValid = false;
+                                        break;
+                                    }
+                                }
+
+                                foreach ($requiredParts as $part => [$rootName, $namespaces]) {
+                                    if (!$contentValid) {
+                                        break;
+                                    }
+
+                                    $stat = $zip->statName($part);
+
+                                    if ($stat === false
+                                        || ($stat["size"] ?? 0) <= 0
+                                        || $stat["size"] > 16 * 1024 * 1024) {
+                                        $contentValid = false;
+                                        break;
+                                    }
+
+                                    $xml = $zip->getFromName($part);
+
+                                    if (!is_string($xml)
+                                        || strlen($xml) !== $stat["size"]
+                                        || stripos($xml, "<!DOCTYPE") !== false
+                                        || stripos($xml, "<!ENTITY") !== false) {
+                                        $contentValid = false;
+                                        break;
+                                    }
+
+                                    $previousErrors = libxml_use_internal_errors(true);
+
+                                    try {
+                                        $dom = new \DOMDocument();
+                                        $dom->resolveExternals = false;
+                                        $dom->substituteEntities = false;
+
+                                        $parsed = $dom->loadXML($xml, LIBXML_NONET);
+                                        $root = $dom->documentElement;
+
+                                        if (!$parsed
+                                            || $dom->doctype !== null
+                                            || $root === null
+                                            || $root->localName !== $rootName
+                                            || !in_array($root->namespaceURI, $namespaces, true)) {
+                                            $contentValid = false;
+                                        }
+
+                                        if ($contentValid && $part === "word/document.xml"
+                                            && $dom->getElementsByTagNameNS($root->namespaceURI, "body")->length !== 1) {
+                                            $contentValid = false;
+                                        }
+                                    } finally {
+                                        libxml_clear_errors();
+                                        libxml_use_internal_errors($previousErrors);
+                                    }
+                                }
+                            } finally {
+                                $zip->close();
+                            }
+                        }
+                    }
+                    break;
+
+                case "jpg":
+                case "jpeg":
+                case "png":
+                    $image = @getimagesize($tmpPath);
+                    $expectedMime = $ekstensi === "png"
+                        ? "image/png" : "image/jpeg";
+                    $expectedType = $ekstensi === "png"
+                        ? IMAGETYPE_PNG : IMAGETYPE_JPEG;
+                    $contentValid = $mime === $expectedMime
+                        && is_array($image)
+                        && ($image[2] ?? null) === $expectedType
+                        && ($image[0] ?? 0) > 0
+                        && ($image[1] ?? 0) > 0;
+                    break;
+            }
+        } catch (\Throwable $e) {
+            $contentValid = false;
+        }
+
+        if (!$contentValid) {
+            return [null, "Konten lampiran tidak sesuai dengan format file."];
+        }
+
         $direktori = WRITEPATH . self::DIREKTORI_UPLOAD;
 
         if (!is_dir($direktori)) {

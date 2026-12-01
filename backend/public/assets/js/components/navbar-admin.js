@@ -1,3 +1,5 @@
+import { logoutSession } from "../auth.js";
+
 /* ============================================
    NAVBAR ADMIN — E-Office SKSDA
    Merender navbar (search, notifikasi, user
@@ -60,20 +62,7 @@ renderAdminNavbar();
 document.addEventListener("click", (event) => {
   if (!event.target.closest("#admin-nav-logout")) return;
   event.preventDefault();
-  (async () => {
-    try {
-      if (typeof EOfficeAPI !== "undefined" && EOfficeAPI.logout) {
-        await EOfficeAPI.logout();
-      }
-    } catch (_) {
-      /* abaikan */
-    }
-    window.sessionStorage.clear();
-    window.localStorage.removeItem("eoffice_token");
-    window.localStorage.removeItem("eoffice_session");
-    window.sessionStorage.removeItem("eoffice_session");
-    window.location.href = "/login";
-  })();
+  void logoutSession();
 });
 
 /* Pencarian global: Enter → halaman hasil pencarian */

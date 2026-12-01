@@ -89,6 +89,7 @@ class BackupController extends BaseController
         string $aktivitas,
         string $deskripsi
     ): void {
+        try {
         $userId =
             $this->currentUserId();
 
@@ -107,8 +108,6 @@ class BackupController extends BaseController
                 $userId = null;
             }
         }
-
-        try {
 
             $this->db
                 ->table('activity_logs')
@@ -141,7 +140,6 @@ class BackupController extends BaseController
             log_message(
                 'error',
                 'Gagal mencatat activity log backup: '
-                . $e->getMessage()
             );
         }
     }
@@ -176,7 +174,6 @@ class BackupController extends BaseController
             log_message(
                 'error',
                 'List backup gagal: '
-                . $e->getMessage()
             );
 
             return $this->respond([
@@ -235,7 +232,6 @@ class BackupController extends BaseController
             log_message(
                 'error',
                 'Backup manual gagal: '
-                . $e->getMessage()
             );
 
             return $this->respond([
@@ -244,11 +240,6 @@ class BackupController extends BaseController
 
                 'message' =>
                     'Backup database gagal.',
-
-                'error' =>
-                    ENVIRONMENT === 'development'
-                        ? $e->getMessage()
-                        : null,
             ], 500);
         }
     }
@@ -308,227 +299,6 @@ class BackupController extends BaseController
 
     public function restore()
     {
-        $json =
-            $this->request
-                ->getJSON(true);
-
-        if (!is_array($json)) {
-            $json = [];
-        }
-
-        $confirmation =
-            trim(
-                (string) (
-                    $this->request
-                        ->getPost(
-                            'confirmation'
-                        )
-                    ??
-                    $json['confirmation']
-                    ??
-                    ''
-                )
-            );
-
-        if ($confirmation !== 'RESTORE') {
-
-            return $this->respond([
-                'status' =>
-                    false,
-
-                'message' =>
-                    'Konfirmasi restore tidak valid. Gunakan nilai RESTORE.',
-            ], 422);
-        }
-
-        $temporaryFile =
-            null;
-
-        try {
-
-            $uploadedFile =
-                $this->request
-                    ->getFile(
-                        'backup_file'
-                    );
-
-            /*
-             * Restore dari upload file.
-             */
-
-            if (
-                $uploadedFile &&
-                $uploadedFile->isValid() &&
-                !$uploadedFile->hasMoved()
-            ) {
-
-                $extension =
-                    strtolower(
-                        $uploadedFile
-                            ->getClientExtension()
-                    );
-
-                if ($extension !== 'sql') {
-
-                    return $this->respond([
-                        'status' =>
-                            false,
-
-                        'message' =>
-                            'File restore harus berformat .sql.',
-                    ], 422);
-                }
-
-                $temporaryDirectory =
-                    WRITEPATH
-                    . 'uploads'
-                    . DIRECTORY_SEPARATOR
-                    . 'restore';
-
-                if (
-                    !is_dir(
-                        $temporaryDirectory
-                    )
-                ) {
-                    mkdir(
-                        $temporaryDirectory,
-                        0755,
-                        true
-                    );
-                }
-
-                $temporaryName =
-                    'restore_'
-                    . date('Ymd_His')
-                    . '_'
-                    . bin2hex(
-                        random_bytes(4)
-                    )
-                    . '.sql';
-
-                $uploadedFile->move(
-                    $temporaryDirectory,
-                    $temporaryName
-                );
-
-                $temporaryFile =
-                    $temporaryDirectory
-                    . DIRECTORY_SEPARATOR
-                    . $temporaryName;
-
-                $restoreFile =
-                    $temporaryFile;
-
-            } else {
-
-                /*
-                 * Restore dari file backup
-                 * yang sudah ada di server.
-                 */
-
-                $filename =
-                    trim(
-                        (string) (
-                            $this->request
-                                ->getPost(
-                                    'filename'
-                                )
-                            ??
-                            $json['filename']
-                            ??
-                            ''
-                        )
-                    );
-
-                if ($filename === '') {
-
-                    return $this->respond([
-                        'status' =>
-                            false,
-
-                        'message' =>
-                            'File backup atau filename wajib diberikan.',
-                    ], 422);
-                }
-
-                $restoreFile =
-                    $this->backupService
-                        ->getBackupPath(
-                            $filename
-                        );
-            }
-
-            /*
-             * Safety backup sebelum restore.
-             */
-
-            $safetyBackup =
-                $this->backupService
-                    ->createBackup(
-                        'pre_restore'
-                    );
-
-            /*
-             * Jalankan restore.
-             */
-
-            $this->backupService
-                ->restore(
-                    $restoreFile
-                );
-
-            $this->activityLog(
-                'restore_database',
-                'Melakukan restore database. Safety backup: '
-                . $safetyBackup['filename']
-            );
-
-            return $this->respond([
-                'status' =>
-                    true,
-
-                'message' =>
-                    'Restore database berhasil.',
-
-                'data' => [
-                    'safety_backup' =>
-                        $safetyBackup['filename'],
-                ],
-            ]);
-
-        } catch (Throwable $e) {
-
-            log_message(
-                'error',
-                'Restore database gagal: '
-                . $e->getMessage()
-            );
-
-            return $this->respond([
-                'status' =>
-                    false,
-
-                'message' =>
-                    'Restore database gagal.',
-
-                'error' =>
-                    ENVIRONMENT === 'development'
-                        ? $e->getMessage()
-                        : null,
-            ], 500);
-
-        } finally {
-
-            if (
-                $temporaryFile !== null &&
-                is_file(
-                    $temporaryFile
-                )
-            ) {
-                @unlink(
-                    $temporaryFile
-                );
-            }
-        }
+        return $this->respond(['status' => false, 'message' => 'Restore dinonaktifkan.'], 403);
     }
 }

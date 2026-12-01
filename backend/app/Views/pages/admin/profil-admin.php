@@ -55,11 +55,11 @@ Profil Admin - E-Office SKSDA
           <div class="info-foot">
             <div>
               <p class="foot-label">Terakhir Diperbarui</p>
-              <p class="foot-value" id="info-updated">13 September 2026</p>
+              <p class="foot-value" id="info-updated">Belum tersedia</p>
             </div>
             <p class="foot-verified">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-              Terverifikasi oleh BKSDA Center
+              Informasi profil dari API
             </p>
           </div>
         </div>
@@ -73,10 +73,10 @@ Profil Admin - E-Office SKSDA
               </span>
               <div>
                 <h2 class="panel-title">Hak Akses Administrator</h2>
-                <p class="panel-sub">Kewenangan penuh modul administrasi dan manajemen data operasional.</p>
+                <p class="panel-sub">Informasi hak akses berdasarkan role akun.</p>
               </div>
             </div>
-            <span class="fullaccess-badge">Akses Penuh</span>
+            <span class="fullaccess-badge">Role Admin</span>
           </div>
 
           <div class="akses-grid" id="akses-grid"></div>
@@ -99,12 +99,12 @@ Profil Admin - E-Office SKSDA
                 <p class="panel-sub">Log rekam jejak aktivitas operasional akun administrator.</p>
               </div>
             </div>
-            <a href="#" class="panel-link">Lihat Semua Aktivitas &rarr;</a>
+            <span>Riwayat lengkap belum tersedia.</span>
           </div>
 
           <div class="aktivitas-list" id="aktivitas-list"></div>
 
-          <a href="#" class="center-link">Lihat Semua Aktivitas &rarr;</a>
+          <span>Riwayat lengkap belum tersedia.</span>
         </div>
       </div>
 
@@ -129,7 +129,7 @@ Profil Admin - E-Office SKSDA
 
           <div class="note-box">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-            Anda sedang menggunakan akun Administrator dengan hak kontrol sistem penuh.
+            Informasi sesi terperinci belum tersedia.
           </div>
         </div>
 
@@ -150,19 +150,46 @@ Profil Admin - E-Office SKSDA
           <div class="security-box">
             <div>
               <p class="security-title">Status Password</p>
-              <p class="security-sub">Terakhir diubah: 01 Agustus 2026</p>
+              <p class="security-sub">Tanggal perubahan password belum tersedia.</p>
             </div>
-            <span class="badge badge--green">Aman</span>
+            <span class="badge">Belum diverifikasi</span>
           </div>
 
-          <a href="<?= base_url('admin/edit-profil-admin') ?>" class="btn btn--primary btn--block">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
-            Ubah Password
-          </a>
-          <a href="<?= base_url('admin/edit-profil-admin') ?>" class="btn btn--muted btn--block">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-            Pengaturan Keamanan
-          </a>
+          <button type="button" class="btn btn--muted" id="adm08-password-open">Ubah Password</button>
+
+<dialog id="adm08-password-dialog" style="width:min(420px,90vw);border:1px solid #dbe2ea;border-radius:14px;padding:24px">
+  <form id="adm08-password-form" style="display:grid;gap:14px">
+    <h2>Ubah Password</h2>
+    <p>Setelah berhasil, Anda harus login kembali.</p>
+
+    <label>Password lama
+      <input name="oldPassword" type="password"
+        autocomplete="current-password" required
+        style="display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px">
+    </label>
+
+    <label>Password baru
+      <input name="newPassword" type="password"
+        autocomplete="new-password" required
+        style="display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px">
+    </label>
+
+    <label>Konfirmasi password baru
+      <input name="confirmPassword" type="password"
+        autocomplete="new-password" required
+        style="display:block;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px">
+    </label>
+
+    <small>Gunakan password baru sepanjang 8-72 byte.</small>
+    <p id="adm08-password-message" role="status" aria-live="polite"></p>
+
+    <div style="display:flex;justify-content:flex-end;gap:8px">
+      <button type="button" class="btn btn--muted" id="adm08-password-cancel">Batal</button>
+      <button type="submit" class="btn" id="adm08-password-submit">Simpan Password</button>
+    </div>
+  </form>
+</dialog>
+          <button type="button" class="btn btn--muted" disabled>Pengaturan Keamanan — Belum tersedia</button>
         </div>
 
         <!-- Card: status akun -->
@@ -181,13 +208,13 @@ Profil Admin - E-Office SKSDA
 
           <p class="status-verified">
             <span class="status-dot"></span>
-            Aktif &amp; Terverifikasi
+            Lihat status pada ringkasan profil
           </p>
-          <p class="status-text">Akun dapat digunakan untuk mengakses seluruh fitur sesuai hak akses Administrator BKSDA Jawa Tengah.</p>
+          <p class="status-text">Hak akses ditentukan oleh otorisasi backend.</p>
 
           <div class="status-foot">
             <span class="foot-label">Verifikasi Terakhir</span>
-            <span class="foot-value">13 September 2026</span>
+            <span class="foot-value">Belum tersedia</span>
           </div>
         </div>
       </div>
@@ -209,14 +236,8 @@ Profil Admin - E-Office SKSDA
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
           Edit Profil
         </a>
-        <a href="<?= base_url('admin/edit-profil-admin') ?>" class="btn btn--muted">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-          Keamanan Akun
-        </a>
-        <a href="<?= base_url('admin/edit-profil-admin') ?>" class="btn btn--muted">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-          Lihat Aktivitas
-        </a>
+        <button type="button" class="btn btn--muted" disabled>Keamanan Akun — Belum tersedia</button>
+        <button type="button" class="btn btn--muted" disabled>Lihat Aktivitas — Belum tersedia</button>
       </div>
     </section>
 <?= $this->endSection() ?>

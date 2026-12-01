@@ -9,6 +9,15 @@ import { showToast } from "../components/toast.js";
 import { openModal } from "../components/modal.js";
 import { tambahNotif } from "../utils/notif-mock.js";
 
+const escapeHTML = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[char]);
+
 /* ===== DATA ===== */
 let daftar = [];
 let filterResort = "all";
@@ -26,7 +35,7 @@ function isiOpsiPetugas() {
   const sel = document.getElementById("pt-filter-petugas");
   const namaPetugas = [...new Set(daftar.map((l) => l.petugas))].sort();
   sel.innerHTML = `<option value="all" selected>Semua Petugas</option>` +
-    namaPetugas.map((p) => `<option value="${p}">${p}</option>`).join("");
+    namaPetugas.map((p) => `<option value="${escapeHTML(p)}">${escapeHTML(p)}</option>`).join("");
   sel.value = filterPetugas; // pertahankan pilihan bila masih ada
 }
 
@@ -74,13 +83,13 @@ function render() {
         : '<span class="pt-sub">—</span>';
       const statusTone = l.status === "Direview" ? "green" : "blue";
       return `
-        <tr data-id="${l.id}" style="cursor:pointer" title="Klik untuk detail">
-          <td>${fmtTanggal(l.tanggal)}</td>
-          <td><span class="pt-judul">${l.petugas}</span><span class="pt-sub">dibuat ${fmtWaktu(l.dibuatPada)}</span></td>
-          <td><strong>${l.resort}</strong></td>
-          <td>${l.catatan.length > 60 ? l.catatan.slice(0, 60) + "…" : l.catatan}</td>
+        <tr data-id="${escapeHTML(l.id)}" style="cursor:pointer" title="Klik untuk detail">
+          <td>${escapeHTML(fmtTanggal(l.tanggal))}</td>
+          <td><span class="pt-judul">${escapeHTML(l.petugas)}</span><span class="pt-sub">dibuat ${escapeHTML(fmtWaktu(l.dibuatPada))}</span></td>
+          <td><strong>${escapeHTML(l.resort)}</strong></td>
+          <td>${escapeHTML(l.catatan.length > 60 ? l.catatan.slice(0, 60) + "…" : l.catatan)}</td>
           <td>${fotoBadge}</td>
-          <td><span class="pt-badge pt-badge--${statusTone}">${l.status}</span></td>
+          <td><span class="pt-badge pt-badge--${statusTone}">${escapeHTML(l.status)}</span></td>
         </tr>`;
     })
     .join("");
@@ -144,7 +153,7 @@ function bukaDetail(id) {
        <div class="pt-galeri">
          ${l.foto.map((fotoId, i) => `
            <button type="button" class="pt-galeri-item" data-foto="${i}" title="Perbesar foto ${i + 1}">
-             <img data-foto-id="${fotoId}" alt="Foto patroli ${i + 1}" />
+             <img data-foto-id="${escapeHTML(fotoId)}" alt="Foto patroli ${i + 1}" />
            </button>`).join("")}
        </div>`
     : `<p class="pt-sub" style="margin-top:12px">Tidak ada foto dilampirkan.</p>`;
@@ -156,23 +165,23 @@ function bukaDetail(id) {
       <div class="pt-detail-list">
         <div class="pt-detail-row">
           <span class="pt-detail-label">Petugas</span>
-          <span class="pt-detail-value">${l.petugas}</span>
+          <span class="pt-detail-value">${escapeHTML(l.petugas)}</span>
         </div>
         <div class="pt-detail-row">
           <span class="pt-detail-label">Wilayah</span>
-          <span class="pt-detail-value">Resort ${l.resort}</span>
+          <span class="pt-detail-value">Resort ${escapeHTML(l.resort)}</span>
         </div>
         <div class="pt-detail-row">
           <span class="pt-detail-label">Tanggal Patroli</span>
-          <span class="pt-detail-value">${fmtTanggal(l.tanggal)}</span>
+          <span class="pt-detail-value">${escapeHTML(fmtTanggal(l.tanggal))}</span>
         </div>
         <div class="pt-detail-row">
           <span class="pt-detail-label">Status</span>
-          <span class="pt-detail-value">${l.status}</span>
+          <span class="pt-detail-value">${escapeHTML(l.status)}</span>
         </div>
         <div class="pt-detail-row" style="flex-direction:column;align-items:stretch">
           <span class="pt-detail-label">Catatan / Temuan</span>
-          <span class="pt-detail-value" style="text-align:left;font-weight:500">${l.catatan}</span>
+          <span class="pt-detail-value" style="text-align:left;font-weight:500">${escapeHTML(l.catatan)}</span>
         </div>
       </div>
       ${galeri}`,

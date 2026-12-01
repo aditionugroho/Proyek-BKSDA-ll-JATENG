@@ -190,10 +190,7 @@ async function loadData() {
     return response.data.map(mapNotifikasi);
   }
 
-  return [
-    ...ambilNotif("pegawai"),
-    ...NOTIF_PG_MOCK
-  ];
+  throw new Error("Backend tidak aktif.");
 }
 
 /* ============================================
@@ -345,6 +342,7 @@ function refresh() {
   renderList();
   renderSummary();
   persistState();
+  window.dispatchEvent(new Event("pg-notif-refresh"));
 }
 
 /* ============================================
@@ -403,7 +401,7 @@ document.getElementById("pgn-list")
           );
         }
       } else {
-        tandaiDibaca("pegawai", notif.id);
+        throw new Error("Backend tidak aktif.");
       }
 
       notif.unread = false;
@@ -448,7 +446,7 @@ document.getElementById("btn-mark-all")
           );
         }
       } else {
-        tandaiSemuaDibaca("pegawai");
+        throw new Error("Backend tidak aktif.");
       }
 
       notifPgData.forEach(
@@ -479,9 +477,7 @@ document.getElementById("btn-mark-all")
 
 document.getElementById("btn-pengaturan")
   .addEventListener("click", () => {
-    showToast(
-      "Fitur pengaturan notifikasi menyusul"
-    );
+    window.location.href = "/pegawai/pengaturan";
   });
 
 /* ============================================

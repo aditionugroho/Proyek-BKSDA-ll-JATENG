@@ -1,3 +1,5 @@
+import { logoutSession } from "../auth.js";
+
 /* ============================================
    SIDEBAR ADMIN — E-Office SKSDA
    Merender sidebar + menu ke #admin-sidebar.
@@ -133,9 +135,7 @@ document.addEventListener("click", (event) => {
 document.addEventListener("click", (event) => {
   if (!event.target.closest("#sidebar-logout")) return;
   event.preventDefault();
-  window.sessionStorage.clear();
-  window.localStorage.removeItem("eoffice_session"); // hapus juga sesi "tetap masuk"
-  window.location.href = "/login";
+  void logoutSession();
 });
 
 renderSidebar();

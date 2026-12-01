@@ -3,7 +3,7 @@
    Stat, filter, tabel/grid, modal detail
    ============================================ */
 
-import { stafData as STAF_MOCK } from "../data/staf.js";
+/* Data staf wajib berasal dari backend. */
 import { showToast } from "../components/toast.js";
 import { openModal } from "../components/modal.js";
 
@@ -32,7 +32,7 @@ async function loadData() {
     }));
   }
 
-  return STAF_MOCK;
+  throw new Error("Koneksi API backend belum aktif.");
 }
 
 function escapeHtml(value) {
@@ -124,7 +124,7 @@ function renderTable(rows) {
         </td>
         <td><span class="st-tugas-box">${s.tugas === null ? "?" : s.tugas + " Tugas"}</span></td>
         <td><span class="st-badge st-badge--${s.status === "AKTIF" ? "green" : "amber"}">${s.status}</span></td>
-        <td class="th-actions"><button type="button" class="st-detail-link" data-detail="${s.id}">Lihat Detail</button></td>
+        <td class="th-actions"><button type="button" class="st-detail-link" data-detail="${escapeHtml(s.id)}">Lihat Detail</button></td>
       </tr>`
     )
     .join("");
@@ -145,7 +145,7 @@ function renderGrid(rows) {
         <p class="st-card-nama">${escapeHtml(s.nama)}</p>
         <p class="st-card-jabatan">${escapeHtml(s.jabatan)}</p>
         <span class="st-tugas-box">${s.tugas === null ? "?" : s.tugas + " Tugas"}</span>
-        <button type="button" class="st-btn st-btn--outline st-btn--sm" data-detail="${s.id}">Lihat Detail</button>
+        <button type="button" class="st-btn st-btn--outline st-btn--sm" data-detail="${escapeHtml(s.id)}">Lihat Detail</button>
       </article>`
     )
     .join("");

@@ -17,9 +17,11 @@ class SuratMasukModel extends Model
         'no_agenda',
         'no_surat',
         'tanggal',
+        'tanggal_diterima',
         'asal',
         'perihal',
         'klasifikasi',
+        'sifat_surat',
         'file_path',
         'status',
     ];

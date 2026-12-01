@@ -1,121 +1,22 @@
-/* ============================================
-   PENGATURAN (PEGAWAI) — E-Office SKSDA
-   Tab profil/keamanan, foto profil, ganti
-   kata sandi (validasi), preferensi notifikasi
-   (localStorage)
-   ============================================ */
-
-const SETTINGS_KEY = "eoffice_settings_pg";
-const PREF_KEYS = [
-  "surat-aplikasi", "surat-email",
-  "tugas-aplikasi", "tugas-email",
-  "jadwal-aplikasi", "jadwal-email"
-];
-
-function getPrefs() {
-  try { return JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null"); }
-  catch { return null; }
-}
-
-function showToast(msg) {
-  const toast = document.getElementById("st-toast");
-  document.getElementById("st-toast-text").textContent = msg;
-  toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 2600);
-}
-
-/* ===== Tab profil / keamanan ===== */
-const tabProfil = document.getElementById("tab-profil");
-const tabKeamanan = document.getElementById("tab-keamanan");
-const panelProfil = document.getElementById("panel-profil");
-const panelKeamanan = document.getElementById("panel-keamanan");
-
-function switchTab(tab) {
-  const isProfil = tab === "profil";
-  tabProfil.classList.toggle("active", isProfil);
-  tabProfil.setAttribute("aria-selected", String(isProfil));
-  tabKeamanan.classList.toggle("active", !isProfil);
-  tabKeamanan.setAttribute("aria-selected", String(!isProfil));
-  panelProfil.classList.toggle("active", isProfil);
-  panelProfil.hidden = !isProfil;
-  panelKeamanan.classList.toggle("active", !isProfil);
-  panelKeamanan.hidden = isProfil;
-}
-
-tabProfil.addEventListener("click", () => switchTab("profil"));
-tabKeamanan.addEventListener("click", () => switchTab("keamanan"));
-
-/* ===== Muat preferensi tersimpan ===== */
-const saved = getPrefs();
-if (saved) {
-  PREF_KEYS.forEach((k) => {
-    const el = document.querySelector('[data-pref="' + k + '"]');
-    if (el && typeof saved[k] === "boolean") el.checked = saved[k];
-  });
-  if (saved.nama) document.getElementById("st-nama").value = saved.nama;
-  if (saved.username) document.getElementById("st-username").value = saved.username;
-  if (saved.email) document.getElementById("st-email").value = saved.email;
-  if (saved.telepon) document.getElementById("st-telepon").value = saved.telepon;
-}
-
-/* ===== Foto profil ===== */
-document.getElementById("st-photo-input").addEventListener("change", function() {
-  const file = this.files && this.files[0];
-  if (!file) return;
-  const err = () => showToast("File harus JPG/PNG maksimal 2 MB.");
-  if (!/image\/(jpeg|png)/.test(file.type)) return err();
-  if (file.size > 2 * 1024 * 1024) return err();
-
-  const reader = new FileReader();
-  reader.onload = function(e) {
-    document.getElementById("st-avatar").innerHTML = '<img src="' + e.target.result + '" alt="Foto profil" />';
-    showToast("Foto profil diperbarui.");
-  };
-  reader.readAsDataURL(file);
-});
-
-/* ===== Ganti kata sandi ===== */
-document.getElementById("st-btn-pw").addEventListener("click", function() {
-  const lama = document.getElementById("st-pw-lama");
-  const baru = document.getElementById("st-pw-baru");
-  const konf = document.getElementById("st-pw-konfirmasi");
-  const err = document.getElementById("st-pw-error");
-
-  const showErr = (msg) => { err.textContent = msg; err.hidden = false; };
-  err.hidden = true;
-
-  if (!lama.value) return showErr("Kata sandi saat ini wajib diisi.");
-  if (baru.value.length < 8) return showErr("Kata sandi baru minimal 8 karakter.");
-  if (!/[A-Z]/.test(baru.value) || !/[a-z]/.test(baru.value) || !/\d/.test(baru.value)) {
-    return showErr("Kata sandi baru harus mengandung huruf besar, huruf kecil, dan angka.");
-  }
-  if (konf.value !== baru.value) return showErr("Konfirmasi kata sandi tidak sama.");
-
-  lama.value = ""; baru.value = ""; konf.value = "";
-  showToast("Kata sandi berhasil diubah.");
-});
-
-/* ===== Simpan / batal preferensi ===== */
-document.getElementById("st-btn-simpan").addEventListener("click", function() {
-  const prefs = {
-    nama: document.getElementById("st-nama").value.trim(),
-    username: document.getElementById("st-username").value.trim(),
-    email: document.getElementById("st-email").value.trim(),
-    telepon: document.getElementById("st-telepon").value.trim()
-  };
-  PREF_KEYS.forEach((k) => {
-    const el = document.querySelector('[data-pref="' + k + '"]');
-    if (el) prefs[k] = el.checked;
-  });
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(prefs));
-  showToast("Preferensi berhasil disimpan.");
-});
-
-document.getElementById("st-btn-batal").addEventListener("click", function() {
-  const saved2 = getPrefs();
-  PREF_KEYS.forEach((k) => {
-    const el = document.querySelector('[data-pref="' + k + '"]');
-    if (el) el.checked = saved2 && typeof saved2[k] === "boolean" ? saved2[k] : el.defaultChecked;
-  });
-  showToast("Perubahan dibatalkan.");
-});
+const el = id => document.getElementById(id);
+const api = () => window.EOfficeAPI;
+const keys = ['surat-aplikasi','surat-email','tugas-aplikasi','tugas-email','jadwal-aplikasi','jadwal-email'];
+const pref = k => document.querySelector(`[data-pref="${k}"]`);
+let profile = null, busy = false, avatarUrl = null;
+function message(text) { el('st-feedback').textContent = text; }
+function requireLive() { if (!api()?.config?.LIVE) throw new Error('Backend tidak aktif.'); }
+function accept(r) { if (r?.status !== true) throw new Error(r?.message || 'Server tidak mengonfirmasi permintaan.'); return r.data; }
+function prefsKey() { return `eoffice_settings_pg:${profile.id}`; }
+function restorePrefs() { let saved = {}; try { saved = JSON.parse(localStorage.getItem(prefsKey()) || '{}') || {}; } catch {} for (const k of keys) pref(k).checked = typeof saved[k] === 'boolean' ? saved[k] : pref(k).defaultChecked; }
+function controls() { for (const id of ['st-btn-simpan','st-btn-pw','st-btn-batal','st-nama','st-email','st-telepon']) el(id).disabled = !profile || busy; el('st-photo-input').disabled = !profile?.avatar_supported || busy; for (const k of keys) pref(k).disabled = !profile || busy; }
+function render() { for (const k of ['nama','username','email','telepon']) el('st-'+k).value = profile[k] || ''; el('st-peran').value = profile.role === 'staf' ? 'Staff / Pegawai' : profile.role; el('st-unit').value = profile.unit || 'Belum tersedia'; el('st-avatar').textContent = String(profile.nama || '').split(/\s+/).map(x=>x[0]||'').join('').slice(0,2).toUpperCase() || '—'; restorePrefs(); controls(); }
+async function avatar() { if (avatarUrl) { URL.revokeObjectURL(avatarUrl); avatarUrl = null; } if (!profile.avatar_supported || !profile.avatar_available) return; try { const blob = await api().getAvatar(); avatarUrl = URL.createObjectURL(blob); const img = document.createElement('img'); img.src=avatarUrl; img.alt='Foto profil'; el('st-avatar').replaceChildren(img); } catch { message('Foto profil gagal dimuat.'); } }
+window.addEventListener('pagehide',()=>{if(avatarUrl) URL.revokeObjectURL(avatarUrl);});
+async function load() { requireLive(); const p=accept(await api().getProfil()); if (!p || !Number.isSafeInteger(Number(p.id)) || Number(p.id)<1 || p.role !== 'staf') throw new Error('Identitas Staff tidak valid.'); profile=p; render(); await avatar(); if (!p.avatar_supported) message('Foto profil belum didukung database.'); }
+async function run(fn) { if (!profile || busy) return; busy=true; controls(); try { requireLive(); await fn(); } catch(e) { message(e.message || 'Permintaan gagal.'); } finally { busy=false; controls(); } }
+for (const tab of ['profil','keamanan']) el('tab-'+tab).addEventListener('click',()=>{ for(const k of ['profil','keamanan']) { const active=k===tab; el('tab-'+k).classList.toggle('active',active); el('tab-'+k).setAttribute('aria-selected',String(active)); el('panel-'+k).classList.toggle('active',active); el('panel-'+k).hidden=!active; } });
+el('st-btn-batal').addEventListener('click',()=>{if(profile&&!busy){render(); message('Perubahan dibatalkan.');}});
+el('st-btn-simpan').addEventListener('click',()=>run(async()=>{ const payload={}; for(const k of ['nama','email','telepon']) { const v=el('st-'+k).value.trim(); if(v!==String(profile[k]||'')) payload[k]=v; } const n=el('st-nama').value.trim(), e=el('st-email').value.trim(), p=el('st-telepon').value.trim(); if(!n||n.length>150||e.length>254||(e&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))||(p&&!/^\+?[0-9 ()-]{7,20}$/.test(p))||p.length>20) throw new Error('Nama, email atau telepon tidak valid.'); const prefs=Object.fromEntries(keys.map(k=>[k,pref(k).checked])); if(Object.keys(payload).length){ const updated=accept(await api().updateProfil(payload)); if(!updated||Number(updated.id)!==Number(profile.id)) throw new Error('Respons profil tidak valid.'); profile=updated; } try { localStorage.setItem(prefsKey(),JSON.stringify(prefs)); } catch { render(); throw new Error('Preferensi lokal gagal disimpan; profil mungkin sudah diperbarui.'); } render(); message('Perubahan profil dikonfirmasi server jika ada; preferensi disimpan lokal.'); }));
+el('st-btn-pw').addEventListener('click',()=>run(async()=>{ const a=el('st-pw-lama'),b=el('st-pw-baru'),c=el('st-pw-konfirmasi'); if(!a.value||b.value.length<8||b.value.length>128||a.value===b.value||b.value!==c.value||!/[A-Z]/.test(b.value)||!/[a-z]/.test(b.value)||!/\d/.test(b.value)) throw new Error('Kata sandi atau konfirmasi tidak valid.'); accept(await api().gantiKataSandi(a.value,b.value)); a.value=b.value=c.value=''; try { await api().logout(); } finally { window.location.href='/login'; } }));
+el('st-photo-input').addEventListener('change',function(){ const file=this.files?.[0]; this.value=''; if(!file||!profile?.avatar_supported) return; void run(async()=>{if(!['image/jpeg','image/png'].includes(file.type)||file.size>2097152||file.size===0) throw new Error('Foto harus JPG/PNG maksimal 2 MB.'); accept(await api().uploadAvatar(file)); await load(); message('Foto dikonfirmasi server.');});});
+controls(); load().catch(e=>{profile=null;controls();message(e.message || 'Profil gagal dimuat.');});

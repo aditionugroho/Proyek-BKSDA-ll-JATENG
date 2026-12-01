@@ -21,7 +21,7 @@ Edit Profil Admin - E-Office SKSDA
         </nav>
         <div class="page-title-row">
           <h1 class="page-title">Edit Profil</h1>
-          <span class="id-badge" id="page-id-badge">ADM-BKSDA-001</span>
+          <span class="id-badge" id="page-id-badge">Memuat...</span>
         </div>
         <p class="page-desc">Perbarui informasi profil Administrator yang digunakan dalam sistem e-Office BKSDA Jawa Tengah.</p>
       </div>
@@ -63,7 +63,7 @@ Edit Profil Admin - E-Office SKSDA
             </div>
             <span class="authorized-badge">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-              DATA TEROTORISASI
+              INFORMASI PROFIL
             </span>
           </div>
 
@@ -136,7 +136,7 @@ Edit Profil Admin - E-Office SKSDA
                 Jabatan / Role Kedinasan
                 <span class="label-lock" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg></span>
               </label>
-              <span class="badge-access">HAK AKSES PENUH</span>
+              <span class="badge-access">ROLE AKUN</span>
             </div>
             <div class="input-wrap has-icon has-icon-right">
               <span class="input-icon" aria-hidden="true"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span>
@@ -170,7 +170,7 @@ Edit Profil Admin - E-Office SKSDA
             </p>
             <div class="form-foot-actions">
               <button type="button" class="btn btn--muted" id="btn-cancel">Batal</button>
-              <button type="submit" class="btn btn--primary" id="btn-save">
+              <button type="submit" class="btn btn--primary" id="btn-save" disabled>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
                 <span id="btn-save-text">Simpan Perubahan</span>
               </button>
@@ -185,12 +185,12 @@ Edit Profil Admin - E-Office SKSDA
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
             </span>
             <div>
-              <p class="test-card-title">Uji Validasi Form:</p>
-              <p class="test-card-sub">Simulasikan pengujian validitas form sebelum dikirim ke database.</p>
+              <p class="test-card-title">Reset Form</p>
+              <p class="test-card-sub">Kembalikan form ke profil terakhir yang dimuat dari server.</p>
             </div>
           </div>
           <div class="test-card-actions">
-            <button type="button" class="btn btn--muted" id="btn-invalid">Simulasi Input Invalid</button>
+
             <button type="button" class="btn btn--muted" id="btn-reset">Reset Form</button>
           </div>
         </div>
@@ -203,26 +203,26 @@ Edit Profil Admin - E-Office SKSDA
         <div class="panel">
           <div class="panel-head">
             <h2 class="panel-title">Foto Profil</h2>
-            <span class="fullaccess-badge">&bull; Aktif</span>
+            <span class="fullaccess-badge">Foto profil</span>
           </div>
 
           <div class="photo-wrap">
             <span class="photo-avatar" id="photo-avatar"></span>
-            <p class="photo-name" id="photo-name">Admin Sistem</p>
-            <p class="photo-role">Administrator Utama Wilayah Jawa Tengah</p>
+            <p class="photo-name" id="photo-name">Memuat...</p>
+            <p class="photo-role">Profil Administrator</p>
 
             <div class="photo-actions">
-              <button type="button" class="btn btn--outline btn--block" id="btn-photo">
+              <button type="button" class="btn btn--outline btn--block" id="btn-photo" disabled>
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
                 Ubah Foto
               </button>
               <input type="file" id="file-photo" accept="image/jpeg,image/png,image/webp" hidden />
-              <button type="button" class="photo-reset" id="link-initials">&#10227; Gunakan Inisial Default</button>
+              <button type="button" class="photo-reset" id="link-initials" disabled>&#10227; Gunakan Inisial Default</button>
               <p class="file-error" id="photo-error" hidden></p>
             </div>
           </div>
 
-          <p class="photo-foot">Format yang didukung: JPG, PNG, WebP. Ukuran file maksimal 2.0 MB dengan rasio 1:1.</p>
+          <p class="photo-foot">JPG, PNG, atau WebP. Ukuran maksimal 2 MB.</p>
         </div>
 
         <!-- Card: metrik akun -->
@@ -253,22 +253,36 @@ Edit Profil Admin - E-Office SKSDA
               </span>
               <div>
                 <h2 class="panel-title">Pemberitahuan Keamanan</h2>
-                <p class="sub-label-blue">AUDIT TRAIL TERINTEGRASI</p>
+                <p class="sub-label-blue">INFORMASI KEAMANAN</p>
               </div>
             </div>
           </div>
 
-          <p class="card-text">Setiap aktivitas perbaruan data profil akan dicatat secara otomatis dalam Log Audit Trail ISO 27001 sistem e-Office demi menjaga integritas data kedinasan.</p>
-          <p class="card-text">Ingin mengubah kata sandi kedinasan atau memperbarui kunci autentikasi multi-faktor (2FA)?</p>
+          <p class="card-text">Perubahan profil dikirim melalui API akun yang sedang aktif.</p>
+          <p class="card-text">Antarmuka pengubahan password dan pengaturan 2FA belum tersedia.</p>
 
-          <a href="#" class="security-link">
+          <a href="<?= base_url('admin/profil-admin') ?>" class="security-link">
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
-            Buka Menu Keamanan Akun
+            Kembali ke Profil Admin
             <svg class="chevron" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>
           </a>
         </div>
       </div>
     </section>
+
+<div id="modal-backdrop" class="modal-backdrop">
+  <div class="panel" role="dialog"
+       aria-modal="true" aria-label="Konfirmasi perubahan">
+    <p>Buang perubahan profil yang belum disimpan?</p>
+    <button type="button" class="btn btn--muted"
+            id="modal-keep">Lanjutkan Edit</button>
+    <button type="button" class="btn btn--primary"
+            id="modal-discard">Buang Perubahan</button>
+  </div>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite">
+  <span id="toast-text"></span>
+</div>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
