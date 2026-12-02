@@ -652,3 +652,63 @@
   .hero-actions { width: 100%; }
   .hero-btn { justify-content: center; }
 }
+
+.running-text-bar {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #E5E7EB;
+  border-radius: 12px;
+  padding: 14px 20px;
+  margin: 0 0 24px 0;
+  overflow: hidden;
+  gap: 20px;
+}
+
+.running-text-label {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #2563EB;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 8px 14px;
+  border-radius: 8px;
+  text-transform: uppercase;
+}
+
+.running-text-label svg { width: 14px; height: 14px; }
+
+.running-text-viewport {
+  overflow: hidden;
+  flex: 1;
+}
+
+.running-text-track {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 14px;
+  color: #374151;
+  font-weight: 500;
+  animation: marquee var(--marquee-speed, 30s) linear infinite;
+  will-change: transform;
+}
+
+/* Hover: animasi pause */
+.running-text-track:hover { animation-play-state: paused; }
+
+/* Teks pendek: tampil statis center */
+.running-text-track.is-static {
+  display: block;
+  width: 100%;
+  text-align: center;
+  animation: none;
+}
+
+@keyframes marquee {
+  0%   { transform: translateX(100%); }
+  100% { transform: translateX(-100%); }
+}

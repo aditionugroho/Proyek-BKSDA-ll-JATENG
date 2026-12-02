@@ -210,14 +210,6 @@ document.getElementById("kj-next-month").addEventListener("click", () => {
   renderCalendar();
 });
 
-/* ===== EVENT: tab tampilan (Bulan/Minggu/Hari) ===== */
-document.querySelectorAll(".kj-view-pill").forEach((pill) => {
-  pill.addEventListener("click", () => {
-    document.querySelectorAll(".kj-view-pill").forEach((p) => p.classList.remove("is-active"));
-    pill.classList.add("is-active");
-    if (pill.dataset.view !== "bulan") showToast("Tampilan menyusul");
-  });
-});
 
 /* ===== EVENT: tombol header ===== */
 /* ===== EVENT: tombol header ===== */

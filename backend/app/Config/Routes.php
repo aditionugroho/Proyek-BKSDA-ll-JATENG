@@ -1303,6 +1303,10 @@ $routes->group(
 );
 
 
+$routes->get('api/pengumuman', 'Api\PengumumanController::index', ['filter' => 'role:admin,kepala_seksi,staf']);
+$routes->get('api/admin/pengumuman', 'Api\PengumumanController::adminConfig', ['filter' => 'role:admin']);
+$routes->put('api/admin/pengumuman', 'Api\PengumumanController::update', ['filter' => 'role:admin']);
+
 // EXPORT DATA ADMIN
 $routes->group('api/export', ['filter' => 'role:admin'], static function ($routes) {
     $routes->get('', 'Api\ExportController::index');

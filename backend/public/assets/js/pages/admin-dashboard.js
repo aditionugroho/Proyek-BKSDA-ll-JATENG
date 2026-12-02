@@ -576,3 +576,5 @@ if (document.readyState === "loading") {
 } else {
   initDashboard();
 }
+
+import("../utils/running-text.js").then(({initRunningText,listenRunningText})=>{ initRunningText("admin"); listenRunningText("admin"); });

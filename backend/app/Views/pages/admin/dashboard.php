@@ -9,6 +9,17 @@ Dashboard Admin - E-Office SKSDA
 <?= $this->endSection() ?>
 
 <?= $this->section('content') ?>
+<!-- ===== RUNNING TEXT (PENGUMUMAN) ===== -->
+    <section id="running-text-bar" style="display:none" class="running-text-bar">
+      <div class="running-text-label">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l18-8v18L3 13v-2z"></path><line x1="11.6" y1="16.8" x2="15" y2="18.4"></line><line x1="11.6" y1="16.8" x2="11.6" y2="11.2"></line></svg>
+        PENGUMUMAN
+      </div>
+      <div class="running-text-viewport">
+        <div id="running-text-track" class="running-text-track"></div>
+      </div>
+    </section>
+
 <!-- ===== 1. HERO BANNER ===== -->
     <section class="dash-hero">
       <div class="hero-main">

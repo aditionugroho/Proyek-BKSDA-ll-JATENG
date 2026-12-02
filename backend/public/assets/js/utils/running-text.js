@@ -1,10 +1,3 @@
-/* ============================================
-   UTILITIES: RUNNING TEXT — E-Office SKSDA
-   Dipakai bersama dashboard Pegawai & KS.
-   Config: localStorage "runningText"
-   { text, speed, enabled, audience[], updatedAt }
-   ============================================ */
-
 export const RUNNING_TEXT_DEFAULT = {
   text: "Selamat datang di e-Office SKSDA SKW II Pemalang. Segera selesaikan tugas dengan deadline hari ini. Rapat koordinasi seksi pukul 13:00 di Ruang Rapat Lt. 2.",
   speed: 30,
@@ -12,61 +5,38 @@ export const RUNNING_TEXT_DEFAULT = {
   audience: ["pegawai"],
   updatedAt: null
 };
-
-/* Baca config + migrasi lama (tanpa audience → ["pegawai"]) */
-export function readRunningTextConfig() {
-  let config;
-  try {
-    config = JSON.parse(localStorage.getItem("runningText") || "null") || { ...RUNNING_TEXT_DEFAULT };
-  } catch {
-    config = { ...RUNNING_TEXT_DEFAULT };
-  }
-  if (!Array.isArray(config.audience) || config.audience.length === 0) {
-    config.audience = ["pegawai"];
-  }
-  return config;
+export async function readRunningTextConfig() {
+  const r = await window.EOfficeAPI.getAdminPengumuman();
+  if (r.status !== true || !r.data) throw new Error("Pengumuman tidak tersedia.");
+  return r.data;
 }
-
-/**
- * Render running text untuk role tertentu.
- * Bar disembunyikan bila disabled atau role tidak termasuk audiens.
- * @param {string} role "pegawai" | "kepala-seksi" | "admin"
- */
-export function initRunningText(role) {
+let pending = false, last = null, timer = null;
+export async function initRunningText(role) {
   const bar = document.getElementById("running-text-bar");
-  if (!bar) return;
-
-  const config = readRunningTextConfig();
-
-  if (!config.enabled || !config.audience.includes(role)) {
-    bar.style.display = "none";
-    return;
-  }
-  bar.style.display = "";
-
   const track = document.getElementById("running-text-track");
-  track.textContent = config.text;
-  track.style.setProperty("--marquee-speed", (config.speed || 30) + "s");
-
-  /* Teks lebih pendek dari viewport → statis center */
-  track.classList.remove("is-static");
-  track.style.animation = "none";
-  requestAnimationFrame(() => {
-    const viewport = track.parentElement;
-    if (track.scrollWidth <= viewport.clientWidth) {
-      track.classList.add("is-static");
-    } else {
+  if (!bar || !track || pending) return;
+  pending = true;
+  try {
+    const r = await window.EOfficeAPI.getPengumuman();
+    if (r.status !== true || !r.data) throw new Error("Pengumuman tidak tersedia.");
+    const c = r.data;
+    if (!c.enabled || !c.audience.includes(role)) { bar.style.display="none"; track.textContent=""; last=null; return; }
+    const key = JSON.stringify([c.text,c.speed]);
+    bar.style.display="";
+    if (last === key) return;
+    last=key;
+    track.textContent=c.text;
+    track.style.setProperty("--marquee-speed",c.speed+"s");
+    track.classList.remove("is-static");
+    track.style.animation="none";
+    requestAnimationFrame(()=>{
       track.style.animation = "";
-    }
-  });
+    });
+  } catch { bar.style.display="none"; track.textContent=""; last=null; }
+  finally { pending=false; }
 }
-
-/**
- * Pasang listener update otomatis antar-tab (event storage).
- * @param {string} role
- */
 export function listenRunningText(role) {
-  window.addEventListener("storage", (e) => {
-    if (e.key === "runningText") initRunningText(role);
-  });
+  if (timer !== null) return;
+  timer=setInterval(()=>{ if (!document.hidden) initRunningText(role); },30000);
+  document.addEventListener("visibilitychange",()=>{ if (!document.hidden) initRunningText(role); });
 }
