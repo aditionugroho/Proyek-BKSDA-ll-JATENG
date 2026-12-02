@@ -1,6 +1,6 @@
 /* ============================================
    PENGUMUMAN BERJALAN (ADMIN) — E-Office SKSDA
-   Kelola localStorage "runningText" yang
+   Kelola konfigurasi server yang
    dibaca dashboard pegawai
    ============================================ */
 
@@ -106,12 +106,7 @@ function renderPreview(text, speed) {
   previewTrack.classList.remove("is-static");
   previewTrack.style.animation = "none";
   requestAnimationFrame(() => {
-    const viewport = previewTrack.parentElement;
-    if (previewTrack.scrollWidth <= viewport.clientWidth) {
-      previewTrack.classList.add("is-static");
-    } else {
-      previewTrack.style.animation = "";
-    }
+    previewTrack.style.animation = "";
   });
 }
 
@@ -145,7 +140,7 @@ audienceCards.forEach((card) => {
 });
 
 /* ===== SIMPAN ===== */
-saveBtn.addEventListener("click", () => {
+saveBtn.addEventListener("click", async () => {
   const text = textInput.value.trim();
 
   let valid = true;
@@ -172,9 +167,7 @@ saveBtn.addEventListener("click", () => {
     updatedAt: new Date().toISOString()
   };
 
-  localStorage.setItem("runningText", JSON.stringify(config));
-
-  applyConfigToForm(config);
+  if (!(await persist(config))) return;
   showToast(
     config.enabled
       ? "Pengumuman disimpan & aktif di dashboard pegawai"
@@ -188,14 +181,28 @@ document.getElementById("pgm-reset").addEventListener("click", () => {
     title: "Kembalikan Default",
     desc: "Teks pengumuman akan dikembalikan ke pengaturan bawaan sistem. Lanjutkan?",
     confirmLabel: "Ya, Kembalikan",
-    onConfirm: () => {
+    onConfirm: async () => {
       const config = { ...RUNNING_TEXT_DEFAULT, audience: [...RUNNING_TEXT_DEFAULT.audience], updatedAt: new Date().toISOString() };
-      localStorage.setItem("runningText", JSON.stringify(config));
-      applyConfigToForm(config);
+      if (!(await persist(config))) return false;
       showToast("Pengumuman dikembalikan ke default");
     }
   });
 });
 
 /* ===== Inisialisasi ===== */
-applyConfigToForm(loadConfig());
+const resetBtn = document.getElementById("pgm-reset");
+let ready = false, saving = false;
+function lock(locked) { saveBtn.disabled=locked; resetBtn.disabled=locked; }
+async function persist(config) {
+  if (!ready || saving) return false;
+  saving=true; lock(true);
+  try {
+    const r=await window.EOfficeAPI.updatePengumuman(config);
+    if (r.status !== true || !r.data) throw new Error("Penyimpanan belum terkonfirmasi.");
+    applyConfigToForm(r.data); return true;
+  } catch(e) { showToast(e.message || "Gagal menyimpan pengumuman."); return false; }
+  finally { saving=false; lock(false); }
+}
+lock(true);
+loadConfig().then(config=>{ applyConfigToForm(config); ready=true; lock(false); })
+  .catch(()=>{ updatedInfo.textContent="Gagal memuat pengumuman. Muat ulang halaman."; showToast(updatedInfo.textContent); });

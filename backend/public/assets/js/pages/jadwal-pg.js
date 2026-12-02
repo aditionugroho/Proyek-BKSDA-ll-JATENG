@@ -234,14 +234,6 @@ document.getElementById("pgj-next-month").addEventListener("click", () => {
   renderCalendar();
 });
 
-/* ===== EVENT: tab tampilan ===== */
-document.querySelectorAll(".pgj-view-pill").forEach((pill) => {
-  pill.addEventListener("click", () => {
-    document.querySelectorAll(".pgj-view-pill").forEach((p) => p.classList.remove("is-active"));
-    pill.classList.add("is-active");
-    if (pill.dataset.view !== "bulan") showToast("Tampilan menyusul");
-  });
-});
 
 /* ===== EVENT: filter (toggle state) ===== */
 document.getElementById("btn-filter").addEventListener("click", (event) => {
@@ -313,7 +305,7 @@ document.getElementById("pgj-agenda-list").addEventListener("click", (event) => 
             </div>
             <div class="app-modal-option" style="flex-direction:column;align-items:stretch;gap:6px">
               <strong>Jam Selesai</strong>
-              <input type="time" id="edit-selesai" value="${escapeHtml(normalizeTime(agenda.jamSelesai))}" style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px"/>
+              <select id="edit-selesai" aria-label="Jam selesai" style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px"></select>
             </div>
           </div>
 
@@ -391,6 +383,7 @@ document.getElementById("pgj-agenda-list").addEventListener("click", (event) => 
       }
     });
 
+    bindEndTime("edit", normalizeTime(agenda.jamSelesai));
     return;
   }
 
@@ -454,11 +447,11 @@ document.getElementById("btn-tambah").addEventListener("click", () => {
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
             <strong style="font-size:12.5px;color:#374151">Jam Mulai</strong>
-            <input type="time" id="ag-mulai" style="width:100%;padding:10px 12px;font:inherit;font-size:13px;border:1px solid #E5E7EB;border-radius:8px;outline:none" />
+            <input type="time" id="ag-mulai" value="08:00" style="width:100%;padding:10px 12px;font:inherit;font-size:13px;border:1px solid #E5E7EB;border-radius:8px;outline:none" />
           </div>
           <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
             <strong style="font-size:12.5px;color:#374151">Jam Selesai</strong>
-            <input type="time" id="ag-selesai" style="width:100%;padding:10px 12px;font:inherit;font-size:13px;border:1px solid #E5E7EB;border-radius:8px;outline:none" />
+            <select id="ag-selesai" aria-label="Jam selesai" style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px"></select>
           </div>
         </div>
         <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
@@ -492,10 +485,10 @@ document.getElementById("btn-tambah").addEventListener("click", () => {
         return false;
       }
 
-      const jamMulai = document.getElementById("ag-mulai").value || "08:00";
-      const jamSelesai = document.getElementById("ag-selesai").value || "09:00";
+      const jamMulai = document.getElementById("ag-mulai").value;
+      const jamSelesai = document.getElementById("ag-selesai").value;
 
-      if (jamSelesai <= jamMulai) {
+      if (!jamMulai || !jamSelesai || jamSelesai <= jamMulai) {
         showError("Jam selesai harus lebih besar dari jam mulai.");
         return false;
       }
@@ -539,8 +532,28 @@ document.getElementById("btn-tambah").addEventListener("click", () => {
       }
     }
   });
+  bindEndTime("ag", "09:00");
 });
 
+function bindEndTime(prefix, initial) {
+  const start=document.getElementById(prefix+"-mulai");
+  const end=document.getElementById(prefix+"-selesai");
+  function refresh(previous) {
+    end.replaceChildren(new Option("Pilih jam selesai", ""));
+    const parts=start.value.split(":").map(Number);
+    const minute=parts.length===2 ? parts[0]*60+parts[1] : 1439;
+    for(let i=minute+1;i<1440;i++) {
+      const t=String(Math.floor(i/60)).padStart(2,"0")+":"+String(i%60).padStart(2,"0");
+      end.add(new Option(t,t));
+    }
+    end.value=previous || "";
+    if (end.selectedIndex<0) end.value="";
+    end.disabled=minute>=1439;
+  }
+  start.addEventListener("input",()=>refresh(end.value));
+  start.addEventListener("change",()=>refresh(end.value));
+  refresh(initial);
+}
 /* ===== Inisialisasi: muat data dulu, baru render ===== */
 async function init() {
   const listEl = document.getElementById("pgj-agenda-list");

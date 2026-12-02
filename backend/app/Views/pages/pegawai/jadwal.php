@@ -37,11 +37,7 @@ Jadwal - E-Office SKSDA
       <div class="pgj-card">
         <div class="pgj-card-head">
           <h2 class="pgj-card-title">Kalender</h2>
-          <div class="pgj-view-pills" role="tablist" aria-label="Tampilan kalender">
-            <button type="button" class="pgj-view-pill is-active" data-view="bulan">Bulan</button>
-            <button type="button" class="pgj-view-pill" data-view="minggu">Minggu</button>
-            <button type="button" class="pgj-view-pill" data-view="hari">Hari</button>
-          </div>
+
         </div>
 
         <!-- Navigasi bulan -->
