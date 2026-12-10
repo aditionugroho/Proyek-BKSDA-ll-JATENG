@@ -88,12 +88,14 @@
 
           <div class="form-field">
             <label class="form-label" for="role"><span data-i18n="reg.role">Role</span> <span class="req">*</span></label>
-            <select id="role" name="role" disabled>
-              <option value="staf" selected>Staf</option>
+            <select id="role" name="role" required>
+              <option value="staf" selected>Staff</option>
+              <option value="kepala_seksi">Kepala Seksi</option>
             </select>
+            <p class="form-hint" id="role-hint">Staff akan ditempatkan pada resort yang dipilih.</p>
           </div>
 
-          <div class="form-field">
+          <div class="form-field" id="resort-field">
             <label class="form-label" for="resort">Resort <span class="req">*</span></label>
             <select id="resort" name="resort">
               <option value="" selected disabled>Memuat resort...</option>
@@ -203,7 +205,7 @@
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
         </span>
         <h2 class="success-title" data-i18n="reg.success.title">Akun Berhasil Didaftarkan!</h2>
-        <p class="success-desc" data-i18n="reg.success.desc">Registrasi Anda akan diverifikasi oleh Admin terlebih dahulu. Setelah disetujui, Anda bisa langsung masuk kapan saja tanpa verifikasi ulang.</p>
+        <p class="success-desc" id="reg-success-desc">Pendaftaran berhasil.</p>
         <p class="success-count"><span data-i18n="reg.success.count.pre">Mengalihkan ke halaman masuk dalam</span> <strong id="count-num">3</strong> <span data-i18n="reg.success.count.post">detikâ€¦</span></p>
         <a href="<?= base_url('login') ?>" class="success-link" data-i18n="reg.success.link">Masuk sekarang</a>
       </div>
@@ -268,9 +270,11 @@
         const roleSel = document.querySelector('#role option[value="' + roleVal + '"]');
         document.getElementById("sum-role").textContent = roleSel ? roleSel.textContent : roleVal;
         const resortSel = document.getElementById("resort");
-        document.getElementById("sum-resort").textContent = resortSel.value
-          ? (resortSel.querySelector('option[value="' + resortSel.value + '"]') || {}).textContent || resortSel.value
-          : "";
+        document.getElementById("sum-resort").textContent = roleVal === "kepala_seksi"
+          ? "Tidak terikat pada resort"
+          : (resortSel.value
+              ? (resortSel.querySelector('option[value="' + resortSel.value + '"]') || {}).textContent || resortSel.value
+              : "");
       }
     }
 
@@ -284,7 +288,10 @@
           "Masukkan alamat email yang valid.";
         ok = false;
       }
-      if (!document.getElementById("resort").value) { setError("resort", true, "reg.err.required"); ok = false; }
+      const role = document.getElementById("role").value;
+      if (role === "staf" && !document.getElementById("resort").value) {
+        setError("resort", true, "reg.err.required"); ok = false;
+      }
       return ok;
     }
 
@@ -302,7 +309,7 @@
     document.getElementById("back-2").addEventListener("click", function() { goStep(1); });
     document.getElementById("back-3").addEventListener("click", function() { goStep(2); });
 
-    ["nama", "idemail", "resort", "password", "konfirmasi"].forEach(function(id) {
+    ["nama", "idemail", "resort", "password", "konfirmasi", "role"].forEach(function(id) {
       document.getElementById(id).addEventListener("input", function() { setError(id, false); });
       document.getElementById(id).addEventListener("change", function() { setError(id, false); });
     });
@@ -363,6 +370,24 @@
     }
     document.getElementById("konfirmasi").addEventListener("input", checkMatch);
 
+
+    // Role Kepala Seksi tidak memilih resort dan harus menunggu aktivasi Admin.
+    const roleSelect = document.getElementById("role");
+    const resortField = document.getElementById("resort-field");
+    const resortSelect = document.getElementById("resort");
+    const roleHint = document.getElementById("role-hint");
+
+    function syncRoleFields() {
+      const isHead = roleSelect.value === "kepala_seksi";
+      resortField.hidden = isHead;
+      resortSelect.required = !isHead;
+      if (isHead) setError("resort", false);
+      roleHint.textContent = isHead
+        ? "Pengajuan Kepala Seksi akan berstatus nonaktif sampai diperiksa dan diaktifkan oleh Admin."
+        : "Staff akan ditempatkan pada resort yang dipilih.";
+    }
+    roleSelect.addEventListener("change", syncRoleFields);
+    syncRoleFields();
 
     // ===== MUAT RESORT DARI BACKEND =====
     async function loadResorts() {
@@ -447,8 +472,10 @@
         const password =
           document.getElementById("password").value;
 
-        const resortId =
-          Number(document.getElementById("resort").value);
+        const role = document.getElementById("role").value;
+        const resortId = role === "staf"
+          ? Number(document.getElementById("resort").value)
+          : null;
 
         const button = document.getElementById("reg-btn");
         const buttonText =
@@ -463,6 +490,7 @@
             email: email,
             username: username,
             password: password,
+            role: role,
             resort_id: resortId
           });
 
@@ -471,6 +499,11 @@
               response.message || "Pendaftaran gagal."
             );
           }
+
+          document.getElementById("reg-success-desc").textContent =
+            response.data && response.data.approval_required
+              ? "Pengajuan akun Kepala Seksi berhasil dikirim. Akun masih nonaktif dan baru dapat digunakan setelah Admin memeriksa serta mengaktifkannya."
+              : "Akun Staff berhasil dibuat. Silakan masuk menggunakan email dan kata sandi yang telah didaftarkan.";
 
           document.getElementById("reg-head")
             .style.display = "none";

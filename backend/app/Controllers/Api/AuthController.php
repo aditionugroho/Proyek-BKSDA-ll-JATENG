@@ -30,128 +30,106 @@ class AuthController extends BaseController
     }
 
 /**
- * Register staf mandiri.
- * Akun langsung aktif tanpa persetujuan Admin.
+ * Registrasi mandiri Staff dan pengajuan akun Kepala Seksi.
+ * Staff tetap mengikuti alur lama (aktif setelah registrasi).
+ * Kepala Seksi dibuat nonaktif agar tidak dapat memperoleh hak istimewa
+ * sebelum Admin memeriksa dan mengaktifkan akun melalui manajemen pengguna.
  */
 public function register()
 {
     $data = $this->request->getJSON(true);
 
     if (!is_array($data)) {
-        return $this->respond([
-            'status' => false,
-            'message' => 'Body harus berupa JSON.'
-        ], 400);
+        return $this->respond(['status' => false, 'message' => 'Body harus berupa JSON.'], 400);
     }
 
-    // Batasi percobaan pendaftaran per IP.
     $ip = $this->request->getIPAddress();
-
-    if (!service('throttler')->check(
-        'staff-register-' . hash('sha256', $ip),
-        5,
-        3600
-    )) {
-        return $this->respond([
-            'status' => false,
-            'message' => 'Terlalu banyak pendaftaran. Coba lagi nanti.'
-        ], 429);
+    if (!service('throttler')->check('staff-register-' . hash('sha256', $ip), 5, 3600)) {
+        return $this->respond(['status' => false, 'message' => 'Terlalu banyak pendaftaran. Coba lagi nanti.'], 429);
     }
 
     $name = trim((string) ($data['name'] ?? ''));
     $email = strtolower(trim((string) ($data['email'] ?? '')));
     $username = strtolower(trim((string) ($data['username'] ?? '')));
     $password = (string) ($data['password'] ?? '');
+    $role = strtolower(trim((string) ($data['role'] ?? 'staf')));
 
-    $resortId = filter_var(
-        $data['resort_id'] ?? null,
-        FILTER_VALIDATE_INT
-    );
+    if (!in_array($role, ['staf', 'kepala_seksi'], true)) {
+        return $this->respond(['status' => false, 'message' => 'Role pendaftaran tidak diizinkan.'], 422);
+    }
+
+    $resortId = null;
+    if ($role === 'staf') {
+        $resortId = filter_var($data['resort_id'] ?? null, FILTER_VALIDATE_INT);
+    }
 
     if (
-        mb_strlen($name) < 3 ||
-        mb_strlen($name) > 255 ||
-        !filter_var($email, FILTER_VALIDATE_EMAIL) ||
-        mb_strlen($email) > 255 ||
+        mb_strlen($name) < 3 || mb_strlen($name) > 255 ||
+        !filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 255 ||
         !preg_match('/^[a-z0-9._-]{3,100}$/', $username) ||
-        strlen($password) < 8 ||
-        strlen($password) > 128 ||
-        !$resortId ||
-        $resortId < 1
+        strlen($password) < 8 || strlen($password) > 128 ||
+        ($role === 'staf' && (!$resortId || $resortId < 1))
     ) {
         return $this->respond([
             'status' => false,
-            'message' => 'Isi nama, email, username, password minimal 8 karakter, dan resort yang valid.'
+            'message' => $role === 'staf'
+                ? 'Isi nama, email, username, password minimal 8 karakter, dan resort yang valid.'
+                : 'Isi nama, email, username, dan password minimal 8 karakter dengan benar.'
         ], 422);
     }
 
-    $resort = db_connect()
-        ->table('resorts')
-        ->where('id', $resortId)
-        ->where('status', 1)
-        ->get()
-        ->getRowArray();
-
-    if (!$resort) {
-        return $this->respond([
-            'status' => false,
-            'message' => 'Resort tidak tersedia.'
-        ], 422);
+    if ($role === 'staf') {
+        $resort = db_connect()->table('resorts')
+            ->where('id', $resortId)->where('status', 1)->get()->getRowArray();
+        if (!$resort) {
+            return $this->respond(['status' => false, 'message' => 'Resort tidak tersedia.'], 422);
+        }
     }
 
     if (
         $this->userModel->where('email', $email)->first() ||
         $this->userModel->where('username', $username)->first()
     ) {
-        return $this->respond([
-            'status' => false,
-            'message' => 'Email atau username sudah terdaftar.'
-        ], 409);
+        return $this->respond(['status' => false, 'message' => 'Email atau username sudah terdaftar.'], 409);
     }
+
+    // Kepala Seksi tidak boleh mengaktifkan hak aksesnya sendiri.
+    $isPendingApproval = $role === 'kepala_seksi';
 
     try {
         $id = $this->userModel->insert([
             'name' => $name,
             'email' => $email,
             'username' => $username,
-            'password' => password_hash(
-                $password,
-                PASSWORD_DEFAULT
-            ),
-            'role' => 'staf',
-            'jabatan' => 'Staf',
-            'resort_id' => (int) $resortId,
-            'status' => 1
+            'password' => password_hash($password, PASSWORD_DEFAULT),
+            'role' => $role,
+            'jabatan' => $isPendingApproval ? 'Kepala Seksi' : 'Staf',
+            'resort_id' => $role === 'staf' ? (int) $resortId : null,
+            'status' => $isPendingApproval ? 0 : 1,
         ], true);
 
         if (!$id) {
-            return $this->respond([
-                'status' => false,
-                'message' => 'Pendaftaran gagal.'
-            ], 500);
+            return $this->respond(['status' => false, 'message' => 'Pendaftaran gagal.'], 500);
         }
-
     } catch (\Throwable $e) {
-        log_message(
-            'warning',
-            'Konflik pendaftaran staf: ' . $e->getCode()
-        );
-
-        return $this->respond([
-            'status' => false,
-            'message' => 'Pendaftaran tidak dapat diproses.'
-        ], 409);
+        log_message('warning', 'Konflik pendaftaran akun: ' . $e->getCode());
+        return $this->respond(['status' => false, 'message' => 'Pendaftaran tidak dapat diproses.'], 409);
     }
 
     return $this->respond([
         'status' => true,
-        'message' => 'Akun staf berhasil dibuat. Silakan login.',
+        'message' => $isPendingApproval
+            ? 'Pengajuan akun Kepala Seksi berhasil dikirim dan menunggu aktivasi Admin.'
+            : 'Akun Staff berhasil dibuat. Silakan login.',
         'data' => [
             'id' => (int) $id,
-            'role' => 'staf'
+            'role' => $role,
+            'active' => !$isPendingApproval,
+            'approval_required' => $isPendingApproval,
         ]
     ], 201);
 }
+
 
     /*
     |--------------------------------------------------------------------------
