@@ -616,6 +616,31 @@ class DisposisiController extends BaseController
         ['options' => ['min_range' => 1]]
     );
 
+    $nomorSuratManual = trim((string) ($data['nomor_surat'] ?? ''));
+    if ($suratMasukId === false && $nomorSuratManual !== '') {
+        // Accept a bare number or the visible "nomor - perihal" label.
+        $nomorSuratManual = preg_split('/\s+-\s+/', $nomorSuratManual, 2)[0] ?? '';
+        $nomorSuratManual = trim($nomorSuratManual);
+
+        if ($nomorSuratManual !== '') {
+            $suratManualRows = $this->suratModel
+                ->groupStart()
+                    ->where('no_surat', $nomorSuratManual)
+                    ->orWhere('no_agenda', $nomorSuratManual)
+                ->groupEnd()
+                ->findAll(2);
+
+            if (count($suratManualRows) === 1) {
+                $suratMasukId = (int) $suratManualRows[0]['id'];
+            } elseif (count($suratManualRows) > 1) {
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Nomor surat cocok dengan lebih dari satu data. Pilih surat dari daftar agar tidak salah sumber disposisi.',
+                ], 409);
+            }
+        }
+    }
+
     $keUserId = filter_var(
         $data['ke_user_id'] ?? null,
         FILTER_VALIDATE_INT,
@@ -635,14 +660,17 @@ class DisposisiController extends BaseController
     $catatan = trim($catatan);
     $deadline = trim($deadline);
 
-    if (
-        $suratMasukId === false ||
-        $keUserId === false ||
-        $catatan === ''
-    ) {
+    if ($suratMasukId === false) {
         return $this->respond([
             'status' => false,
-            'message' => 'Surat masuk, staf tujuan, dan catatan wajib diisi.',
+            'message' => 'Nomor surat tidak ditemukan. Pastikan surat sudah diregistrasikan sebagai surat masuk.',
+        ], 404);
+    }
+
+    if ($keUserId === false || $catatan === '') {
+        return $this->respond([
+            'status' => false,
+            'message' => 'Staf tujuan dan catatan wajib diisi.',
         ], 422);
     }
 

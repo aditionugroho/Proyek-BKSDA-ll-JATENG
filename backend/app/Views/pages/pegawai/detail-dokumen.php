@@ -32,6 +32,17 @@ Detail Dokumen - E-Office SKSDA
       </div>
       <div class="dg-grid" id="dg-info"></div>
     </section>
+
+    <section class="dg-card" id="dg-document-attachment" hidden style="margin-top:16px">
+      <div class="dg-title-row">
+        <div>
+          <h2 class="dg-title">Lampiran Dokumen</h2>
+          <p class="dg-sub" id="dg-file-name"></p>
+        </div>
+        <span class="dg-badge">Tersimpan</span>
+      </div>
+      <div id="dg-file-preview" style="width:100%;min-height:80px"></div>
+    </section>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
@@ -90,6 +101,66 @@ Detail Dokumen - E-Office SKSDA
         .join("");
 
       document.title = `${d.nama} - E-Office SKSDA`;
+
+      if (d.adaFile) {
+        const card = document.getElementById("dg-document-attachment");
+        const fileName = document.getElementById("dg-file-name");
+        const preview = document.getElementById("dg-file-preview");
+        card.hidden = false;
+        fileName.textContent = d.fileNama || "Lampiran dokumen";
+        preview.textContent = "Memuat lampiran...";
+
+        try {
+          if (!window.EOfficeAPI || typeof EOfficeAPI.downloadDokumenSaya !== "function") {
+            throw new Error("Layanan lampiran belum tersedia.");
+          }
+          const blob = await EOfficeAPI.downloadDokumenSaya(id);
+          const url = URL.createObjectURL(blob);
+          const extension = String(d.fileNama || "").split(".").pop().toLowerCase();
+          const isImage = blob.type.startsWith("image/") || ["jpg", "jpeg", "png"].includes(extension);
+          const isPdf = blob.type === "application/pdf" || extension === "pdf";
+          preview.replaceChildren();
+
+          if (isImage) {
+            const image = document.createElement("img");
+            image.src = url;
+            image.alt = "Lampiran foto dokumen";
+            image.style.display = "block";
+            image.style.maxWidth = "100%";
+            image.style.maxHeight = "640px";
+            image.style.margin = "0 auto";
+            image.style.objectFit = "contain";
+            preview.appendChild(image);
+          } else if (isPdf) {
+            const frame = document.createElement("iframe");
+            frame.src = url;
+            frame.title = "Preview lampiran dokumen";
+            frame.style.width = "100%";
+            frame.style.height = "640px";
+            frame.style.border = "1px solid #e5e7eb";
+            frame.style.borderRadius = "10px";
+            preview.appendChild(frame);
+          } else {
+            const note = document.createElement("p");
+            note.textContent = "Preview langsung tidak tersedia untuk format ini. Gunakan tombol unduh.";
+            preview.appendChild(note);
+            const download = document.createElement("button");
+            download.type = "button";
+            download.textContent = "Unduh Lampiran";
+            download.addEventListener("click", () => {
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = d.fileNama || "lampiran";
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+            });
+            preview.appendChild(download);
+          }
+        } catch (error) {
+          preview.textContent = error.message || "Lampiran tidak dapat dimuat.";
+        }
+      }
     }
 
     init();

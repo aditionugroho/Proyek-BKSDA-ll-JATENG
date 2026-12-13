@@ -171,6 +171,9 @@ Detail Surat - E-Office SKSDA
         dibuatOleh:
           raw.created_by_name || "-",
 
+        hasFile: Boolean(raw.file_path),
+        isiSurat: String(raw.isi_surat || raw.isi || ""),
+
         label: {
           text: status,
           tone: warna
@@ -218,7 +221,7 @@ Detail Surat - E-Office SKSDA
     // MEMBUAT FIELD DETAIL
     // ==========================================
 
-    function createField(label, value, mono = false) {
+    function createField(label, value, mono = false, prewrap = false) {
       const field = document.createElement("div");
       field.className = "dg-field";
 
@@ -233,11 +236,79 @@ Detail Surat - E-Office SKSDA
         : "dg-value";
 
       valueElement.textContent = String(value ?? "-");
+      if (prewrap) valueElement.style.whiteSpace = "pre-wrap";
 
       field.appendChild(labelElement);
       field.appendChild(valueElement);
 
       return field;
+    }
+
+    // ==========================================
+    // PREVIEW LAMPIRAN SURAT KELUAR
+    // ==========================================
+
+    async function renderOutgoingPreview(d) {
+      const old = document.getElementById("dg-outgoing-attachment");
+      if (old) old.remove();
+      if (jenis !== "keluar" || !d.hasFile) return;
+
+      const card = document.createElement("section");
+      card.id = "dg-outgoing-attachment";
+      card.className = "dg-card";
+      card.style.marginTop = "16px";
+
+      const heading = document.createElement("h2");
+      heading.className = "dg-title";
+      heading.textContent = "Lampiran Surat Keluar";
+      card.appendChild(heading);
+
+      const status = document.createElement("p");
+      status.className = "dg-sub";
+      status.textContent = "Memuat preview lampiran...";
+      card.appendChild(status);
+
+      const preview = document.createElement("div");
+      preview.style.width = "100%";
+      preview.style.minHeight = "180px";
+      card.appendChild(preview);
+
+      document.querySelector(".dg-card")?.insertAdjacentElement("afterend", card);
+
+      try {
+        if (typeof EOfficeAPI.previewSuratKeluarFile !== "function") {
+          throw new Error("Fungsi preview lampiran belum tersedia.");
+        }
+        const blob = await EOfficeAPI.previewSuratKeluarFile(d.id);
+        const url = URL.createObjectURL(blob);
+        const mime = blob.type || "";
+
+        if (mime === "application/pdf") {
+          const frame = document.createElement("iframe");
+          frame.src = url;
+          frame.title = "Preview lampiran surat keluar";
+          frame.style.width = "100%";
+          frame.style.height = "640px";
+          frame.style.border = "1px solid #e5e7eb";
+          frame.style.borderRadius = "10px";
+          preview.appendChild(frame);
+        } else if (mime.startsWith("image/")) {
+          const image = document.createElement("img");
+          image.src = url;
+          image.alt = "Lampiran surat keluar";
+          image.style.display = "block";
+          image.style.maxWidth = "100%";
+          image.style.maxHeight = "640px";
+          image.style.margin = "0 auto";
+          image.style.objectFit = "contain";
+          preview.appendChild(image);
+        } else {
+          throw new Error("Format lampiran tidak mendukung preview browser.");
+        }
+        status.textContent = "Lampiran berhasil dimuat.";
+      } catch (error) {
+        status.textContent = error.message || "Lampiran tidak dapat ditampilkan.";
+      }
     }
 
     // ==========================================
@@ -285,17 +356,22 @@ Detail Surat - E-Office SKSDA
           ["Dibuat Oleh", d.dibuatOleh]
         );
       }
+      if (jenis === "keluar" && d.isiSurat) {
+        rows.push(["Isi Surat", d.isiSurat]);
+      }
 
       container.replaceChildren();
 
       rows.forEach(([labelText, value, mono]) => {
         container.appendChild(
-          createField(labelText, value, mono)
+          createField(labelText, value, mono, labelText === "Isi Surat")
         );
       });
 
       document.title =
         `${d.perihal || "Detail Surat"} - E-Office SKSDA`;
+
+      renderOutgoingPreview(d);
     }
 
     // ==========================================

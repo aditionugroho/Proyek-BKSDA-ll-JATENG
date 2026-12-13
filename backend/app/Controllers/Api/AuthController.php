@@ -19,6 +19,8 @@ class AuthController extends BaseController
     protected PasswordResetOtpModel $otpModel;
     protected OtpService $otpService;
     protected LoginLogModel $loginLogModel;
+    protected bool $mobileStaffResetContext = false;
+    protected bool $mobileStaffRecoveryContext = false;
 
     public function __construct()
     {
@@ -513,6 +515,77 @@ if (!$user) {
 
     /*
     |--------------------------------------------------------------------------
+    | MOBILE STAFF PASSWORD RECOVERY BOUNDARY
+    |--------------------------------------------------------------------------
+    | Mobile-only wrappers enforce Staff role server-side and delegate to
+    | existing handlers. OTP storage, expiry, throttling and email remain shared.
+    */
+
+    private function isMobileStaff(array $user, string $email): bool
+    {
+        return strtolower(trim((string) ($user['role'] ?? ''))) === 'staf'
+            && (int) ($user['status'] ?? 0) === 1
+            && strtolower(trim((string) ($user['email'] ?? ''))) === $email;
+    }
+
+    public function mobileForgotPassword()
+    {
+        $this->mobileStaffRecoveryContext = true;
+        try { return $this->forgotPassword(); }
+        finally { $this->mobileStaffRecoveryContext = false; }
+    }
+
+    public function mobileVerifyOtp()
+    {
+        $this->mobileStaffRecoveryContext = true;
+        try { return $this->verifyOtp(); }
+        finally { $this->mobileStaffRecoveryContext = false; }
+    }
+
+    public function mobileResetPassword()
+    {
+        $data = $this->request->getJSON(true);
+        $resetToken = trim((string) (($data['reset_token'] ?? '')));
+
+        if ($resetToken === '') {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Reset token tidak valid.',
+            ], 400);
+        }
+
+        $otpRecord = db_connect()->table('password_reset_otps')
+            ->select('user_id')
+            ->where('reset_token_hash', hash('sha256', $resetToken))
+            ->get()
+            ->getRowArray();
+
+        if (!$otpRecord) {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Reset token tidak valid.',
+            ], 400);
+        }
+
+        $user = $this->userModel
+            ->where('id', (int) $otpRecord['user_id'])
+            ->where('status', 1)
+            ->first();
+
+        if (!$user || strtolower(trim((string) ($user['role'] ?? ''))) !== 'staf') {
+            return $this->respond([
+                'status' => false,
+                'message' => 'Reset token tidak valid.',
+            ], 400);
+        }
+
+        $this->mobileStaffResetContext = true;
+        try { return $this->resetPassword(); }
+        finally { $this->mobileStaffResetContext = false; }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | FORGOT PASSWORD
     |--------------------------------------------------------------------------
     */
@@ -602,7 +675,7 @@ if (!$user) {
          * jika user tidak ditemukan.
          */
 
-        if (!$user) {
+        if (!$user || ($this->mobileStaffRecoveryContext && !$this->isMobileStaff($user, $email))) {
             return $this->respond(
                 $genericResponse
             );
@@ -650,9 +723,15 @@ if (!$user) {
             }
             $transactionStarted = true;
             // Serialize issuance for the same existing user on InnoDB.
-            $locked = $db->query('SELECT id FROM users WHERE id = ? FOR UPDATE', [$user['id']]);
-            if (!$locked || !$locked->getRowArray()) {
+             $locked = $db->query('SELECT id, role, status, email FROM users WHERE id = ? FOR UPDATE', [$user['id']]);
+            $lockedUser = $locked ? $locked->getRowArray() : null;
+            if (!$lockedUser) {
                 throw new \RuntimeException('OTP_USER_LOCK_FAILURE');
+            }
+            if ($this->mobileStaffRecoveryContext && !$this->isMobileStaff($lockedUser, $email)) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond($genericResponse);
             }
             $otpModel = new PasswordResetOtpModel($db);
             if (!$otpModel->where('user_id', $user['id'])->delete()) {
@@ -766,7 +845,7 @@ if (!$user) {
             ->where('status', 1)
             ->first();
 
-        if (!$user) {
+        if (!$user || ($this->mobileStaffRecoveryContext && !$this->isMobileStaff($user, $email))) {
             return $this->respond([
                 'status' => false,
                 'message' => 'OTP tidak valid atau sudah kedaluwarsa.',
@@ -785,12 +864,20 @@ if (!$user) {
             // Use the same user-row lock as OTP issuance and password reset.
             // This serializes all state transitions for one account.
             $lockedUser = $db->query(
-                'SELECT id FROM users WHERE id = ? FOR UPDATE',
+                'SELECT id, role, status, email FROM users WHERE id = ? FOR UPDATE',
                 [(int) $user['id']]
             )->getRowArray();
 
             if (!$lockedUser) {
                 throw new \RuntimeException('OTP_VERIFY_USER_LOCK');
+            }
+            if ($this->mobileStaffRecoveryContext && !$this->isMobileStaff($lockedUser, $email)) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'OTP tidak valid atau sudah kedaluwarsa.',
+                ], 400);
             }
 
             $otpModel = new PasswordResetOtpModel($db);
@@ -973,12 +1060,29 @@ if (!$user) {
             }
 
             $lockedUser = $db->query(
-                'SELECT id FROM users WHERE id = ? FOR UPDATE',
+                'SELECT id, role, status FROM users WHERE id = ? FOR UPDATE',
                 [(int) $preliminary['user_id']]
             )->getRowArray();
 
             if (!$lockedUser) {
                 throw new \RuntimeException('PASSWORD_RESET_USER_LOCK');
+            }
+
+            // Mobile Staff role enforcement occurs under the same user-row
+            // lock and transaction as the password update.
+            if (
+                $this->mobileStaffResetContext &&
+                (
+                    strtolower(trim((string) ($lockedUser['role'] ?? ''))) !== 'staf' ||
+                    (int) ($lockedUser['status'] ?? 0) !== 1
+                )
+            ) {
+                $db->transRollback();
+                $transactionStarted = false;
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Reset token tidak valid.',
+                ], 400);
             }
 
             $otpRecord = $db->query(

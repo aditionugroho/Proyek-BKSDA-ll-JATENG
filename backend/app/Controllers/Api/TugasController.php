@@ -124,6 +124,66 @@ class TugasController extends BaseController
         ];
     }
 
+    // Staff-only dashboard: reuse the existing task ownership and formatter.
+    public function staffDashboard()
+    {
+        $user = $this->currentUser();
+        if (!$user) {
+            return $this->respond(['status' => false], 401);
+        }
+        if ($user['role'] !== 'staf' || (int) ($user['resort_id'] ?? 0) < 1) {
+            return $this->respond(['status' => false], 403);
+        }
+        $today = date('Y-m-d');
+        $active = fn () => $this->queryFor($user)->whereIn('tugas.status', ['Belum Mulai', 'Berjalan', 'Menunggu Review']);
+        $disposisi = fn () => (new \App\Models\DisposisiModel())
+            ->join('surat_masuk', 'surat_masuk.id = disposisi.surat_masuk_id')
+            ->where('disposisi.ke_user_id', $user['id'])
+            ->where('surat_masuk.resort_id', (int) $user['resort_id']);
+        $summary = [
+            'tugasAktif' => $active()->countAllResults(),
+            'deadlineHariIni' => $active()->where('tugas.deadline', $today)->countAllResults(),
+            'menungguReview' => $this->queryFor($user)->where('tugas.status', 'Menunggu Review')->countAllResults(),
+            'disposisiBaru' => $disposisi()->where('disposisi.status', 'menunggu')->countAllResults(),
+        ];
+        $tasks = $active()->where('tugas.deadline', $today)
+            ->orderBy("CASE WHEN tugas.prioritas = 'TINGGI' THEN 0 ELSE 1 END", 'ASC', false)
+            ->orderBy('tugas.id', 'DESC')->findAll(2);
+        $recent = $disposisi()->select('disposisi.id, surat_masuk.perihal, surat_masuk.sifat_surat, pengirim.name AS pengirim, disposisi.created_at')
+            ->join('users AS pengirim', 'pengirim.id = disposisi.dari_user_id', 'left')
+            ->orderBy('disposisi.id', 'DESC')->findAll(3);
+        // Agenda pribadi milik Staff + agenda bersama yang terikat resort.
+        // Resort diambil dari user terautentikasi, bukan input frontend.
+        $jadwalModel = new \App\Models\JadwalModel();
+        $agendaPribadi = $jadwalModel->select('jadwal.id, jadwal.judul, jadwal.tanggal, jadwal.jam_mulai, jadwal.jam_selesai, jadwal.lokasi')
+            ->where('jadwal.user_id', (int) $user['id'])
+            ->where('jadwal.jenis', 'pribadi')
+            ->where('jadwal.tanggal', $today)
+            ->findAll();
+        $agendaBersama = array_values(array_filter(
+            $jadwalModel->getAgendaSeksi((int) $user['resort_id'], true),
+            static fn ($row) => $row['tanggal'] === $today
+        ));
+        $agenda = array_merge($agendaPribadi, array_map(static function ($row) {
+            return [
+                'id' => (int) $row['id'],
+                'judul' => $row['judul'],
+                'tanggal' => $row['tanggal'],
+                'jam_mulai' => $row['jam_mulai'],
+                'jam_selesai' => $row['jam_selesai'],
+                'lokasi' => $row['lokasi'] ?? '',
+            ];
+        }, $agendaBersama));
+        usort($agenda, static fn ($a, $b) => strcmp($a['jam_mulai'], $b['jam_mulai']));
+        $agenda = array_slice($agenda, 0, 5);
+        return $this->respond(['status' => true, 'data' => [
+            'agenda' => $agenda,
+            'summary' => $summary,
+            'tasks' => array_map(fn ($row) => $this->formatRow($row), $tasks),
+            'recent' => $recent,
+        ]]);
+    }
+
     public function index()
     {
         $user = $this->currentUser();

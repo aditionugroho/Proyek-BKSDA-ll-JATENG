@@ -215,15 +215,125 @@ document.getElementById("kj-next-month").addEventListener("click", () => {
 /* ===== EVENT: tombol header ===== */
 document.getElementById("btn-tambah").addEventListener("click", () => {
   openModal({
-    title: "Tambah Agenda",
-    desc: "Buka halaman Jadwal Pegawai untuk menambah agenda pribadi yang lengkap.",
-    cancelLabel: "Tutup",
-    confirmLabel: "Buka Jadwal Pegawai",
-    onConfirm: () => {
-      window.location.href = "/pegawai/jadwal";
+    title: "Tambah Jadwal",
+    desc: "Pilih apakah jadwal bersifat pribadi atau Penting — dibagikan kepada Kepala Seksi dan Staff.",
+    html: `
+      <div class="app-modal-list">
+        <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
+          <strong>Judul Jadwal *</strong>
+          <input type="text" id="kj-judul" maxlength="255" placeholder="Contoh: Rapat koordinasi" style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px">
+        </div>
+        <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
+          <strong>Jenis Jadwal *</strong>
+          <select id="kj-jenis" style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px">
+            <option value="penting">Penting — dibagikan kepada Kepala Seksi dan Staff</option>
+            <option value="pribadi">Pribadi — hanya terlihat oleh pembuat</option>
+          </select>
+        </div>
+        <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
+          <strong>Tanggal *</strong>
+          <input type="date" id="kj-tanggal" value="${todayIso}" style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
+            <strong>Jam Mulai *</strong>
+            <input type="time" id="kj-mulai" value="08:00" style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px">
+          </div>
+          <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
+            <strong>Jam Selesai *</strong>
+            <select id="kj-selesai" style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px"></select>
+          </div>
+        </div>
+        <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
+          <strong>Lokasi</strong>
+          <input type="text" id="kj-lokasi" maxlength="255" placeholder="Lokasi kegiatan" style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px">
+        </div>
+        <div class="app-modal-option" style="cursor:default;flex-direction:column;align-items:stretch;gap:6px">
+          <strong>Deskripsi</strong>
+          <textarea id="kj-deskripsi" rows="2" placeholder="Keterangan tambahan..." style="width:100%;padding:10px 12px;border:1px solid #E5E7EB;border-radius:8px;resize:vertical"></textarea>
+        </div>
+        <p id="kj-error" style="display:none;margin:0;color:#DC2626;font-size:12px"></p>
+      </div>`,
+    confirmLabel: "Simpan Jadwal",
+    cancelLabel: "Batal",
+    onConfirm: async () => {
+      const judul = document.getElementById("kj-judul").value.trim();
+      const tanggal = document.getElementById("kj-tanggal").value;
+      const jamMulai = document.getElementById("kj-mulai").value;
+      const jamSelesai = document.getElementById("kj-selesai").value;
+      const jenis = document.getElementById("kj-jenis").value;
+      const errorEl = document.getElementById("kj-error");
+      const showError = (message) => {
+        errorEl.textContent = message;
+        errorEl.style.display = "block";
+      };
+
+      if (!judul || !tanggal || !jamMulai || !jamSelesai) {
+        showError("Judul, tanggal, jam mulai, dan jam selesai wajib diisi.");
+        return false;
+      }
+      if (jamSelesai <= jamMulai) {
+        showError("Jam selesai harus lebih besar dari jam mulai.");
+        return false;
+      }
+      if (!window.EOfficeAPI || !EOfficeAPI.config.LIVE) {
+        showError("Backend belum aktif. Jadwal tidak disimpan.");
+        return false;
+      }
+
+      const payload = {
+        judul, tanggal, jamMulai, jamSelesai, jenis,
+        lokasi: document.getElementById("kj-lokasi").value.trim(),
+        deskripsi: document.getElementById("kj-deskripsi").value.trim()
+      };
+
+      try {
+        await EOfficeAPI.createJadwalSaya(payload);
+        showToast(jenis === "penting"
+          ? "Jadwal penting berhasil dibagikan."
+          : "Jadwal pribadi berhasil disimpan.");
+
+        jadwalData = await loadData();
+        selectedIso = tanggal;
+        viewYear = Number(tanggal.slice(0, 4));
+        viewMonth = Number(tanggal.slice(5, 7)) - 1;
+        agendaDates = new Set(jadwalData.map((item) => item.tanggal));
+        renderStats();
+        renderCalendar();
+        renderAgenda();
+      } catch (error) {
+        showError(error.message || "Gagal menyimpan jadwal.");
+        return false;
+      }
     }
   });
+
+  bindEndTime("kj", "09:00");
 });
+
+function bindEndTime(prefix, initial) {
+  const start = document.getElementById(prefix + "-mulai");
+  const end = document.getElementById(prefix + "-selesai");
+  if (!start || !end) return;
+
+  function refresh(previous) {
+    end.replaceChildren(new Option("Pilih jam selesai", ""));
+    const parts = start.value.split(":").map(Number);
+    const minute = parts.length === 2 ? parts[0] * 60 + parts[1] : 1439;
+    for (let i = minute + 1; i < 1440; i++) {
+      const value = String(Math.floor(i / 60)).padStart(2, "0") + ":" +
+        String(i % 60).padStart(2, "0");
+      end.add(new Option(value, value));
+    }
+    end.value = previous || "";
+    if (end.selectedIndex < 0) end.value = "";
+    end.disabled = minute >= 1439;
+  }
+
+  start.addEventListener("input", () => refresh(end.value));
+  start.addEventListener("change", () => refresh(end.value));
+  refresh(initial);
+}
 
 document.getElementById("btn-filter").addEventListener("click", (event) => {
   event.currentTarget.classList.toggle("is-active");

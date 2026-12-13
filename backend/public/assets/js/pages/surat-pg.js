@@ -231,10 +231,6 @@ document.getElementById("pgs-tbody").addEventListener("click", (event) => {
     window.location.href = `/pegawai/buat-surat?draft_id=${encodeURIComponent(id)}`;
     return;
   }
-  if (jenis === "keluar") {
-    showToast("Detail surat keluar pegawai belum terhubung.");
-    return;
-  }
   window.location.href = `/pegawai/detail-surat?id=${encodeURIComponent(id)}&jenis=${encodeURIComponent(jenis)}`;
 });
 

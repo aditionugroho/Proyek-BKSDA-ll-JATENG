@@ -133,6 +133,11 @@ $routes->group(
             'Api\AuthController::forgotPassword'
         );
 
+        // Mobile-only Staff recovery endpoints. Reuse the existing OTP engine.
+        $routes->post('mobile/forgot-password', 'Api\\AuthController::mobileForgotPassword');
+        $routes->post('mobile/verify-otp', 'Api\\AuthController::mobileVerifyOtp');
+        $routes->post('mobile/reset-password', 'Api\\AuthController::mobileResetPassword');
+
         $routes->post(
             'verify-otp',
             'Api\AuthController::verifyOtp'
@@ -712,14 +717,16 @@ $routes->group(
 | DASHBOARD SISTEM
 |--------------------------------------------------------------------------
 |
-| Dapat diakses oleh seluruh user yang sudah login.
+| Ringkasan global untuk Admin dan Kepala Seksi; Staff memakai endpoint khusus.
 |
 */
+
+$routes->get('api/dashboard/staff', 'Api\TugasController::staffDashboard', ['filter' => 'role:staf']);
 
 $routes->group(
     'api/dashboard',
     [
-        'filter' => 'role:admin,kepala_seksi,staf',
+        'filter' => 'role:admin,kepala_seksi',
     ],
     static function ($routes) {
 
