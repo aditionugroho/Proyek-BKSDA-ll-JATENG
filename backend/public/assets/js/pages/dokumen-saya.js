@@ -205,7 +205,7 @@ document.getElementById("pgdk-tbody").addEventListener("click", (event) => {
 
   const edit = event.target.closest("[data-edit]");
   if (edit) {
-    window.location.href = `/pegawai/buat-dokumen?id=${edit.dataset.id}`;
+    window.location.href = `/pegawai/buat-dokumen?id=${encodeURIComponent(edit.dataset.edit)}`;
     return;
   }
 

@@ -31,7 +31,7 @@ class JadwalModel extends Model
 
     protected $validationRules = [
         'user_id' => 'required|is_natural_no_zero',
-        'jenis' => 'required|in_list[seksi,pribadi]',
+        'jenis' => 'required|in_list[seksi,penting,pribadi]',
         'tanggal' => 'required|valid_date[Y-m-d]',
         'jam_mulai' => 'required',
         'jam_selesai' => 'required',
@@ -52,13 +52,41 @@ class JadwalModel extends Model
             ->findAll();
     }
 
-    public function getAgendaSeksi(): array
+    /**
+     * Agenda bersama: legacy jenis "seksi" tetap mengikuti perilaku lama.
+     * Jenis "penting" hanya terlihat oleh pengguna dengan resort_id yang sama
+     * dengan pembuat. resortId harus berasal dari user terautentikasi.
+     */
+    public function getAgendaSeksi(?int $resortId = null, bool $includePenting = false): array
     {
-        return $this
-            ->where('jenis', 'seksi')
-            ->orderBy('tanggal', 'ASC')
-            ->orderBy('jam_mulai', 'ASC')
-            ->findAll();
+        $builder = $this->builder();
+        $builder->select('jadwal.*');
+
+        $canReadImportant = $includePenting && $resortId !== null && $resortId > 0;
+
+        if ($canReadImportant) {
+            $builder->join(
+                'users AS pembuat_jadwal',
+                'pembuat_jadwal.id = jadwal.user_id',
+                'inner'
+            );
+        }
+
+        $builder->groupStart()
+            ->where('jadwal.jenis', 'seksi');
+
+        if ($canReadImportant) {
+            $builder->orGroupStart()
+                ->where('jadwal.jenis', 'penting')
+                ->where('pembuat_jadwal.resort_id', $resortId)
+                ->groupEnd();
+        }
+
+        $builder->groupEnd()
+            ->orderBy('jadwal.tanggal', 'ASC')
+            ->orderBy('jadwal.jam_mulai', 'ASC');
+
+        return $builder->get()->getResultArray();
     }
 
     public function getAgendaPribadi(int $userId): array

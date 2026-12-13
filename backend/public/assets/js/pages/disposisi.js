@@ -254,17 +254,26 @@ document.getElementById("dsp-form").addEventListener("submit", async (event) => 
 
 
   if (window.EOfficeAPI && EOfficeAPI.config.LIVE) {
-    const surat = suratOptions.find(
-      (s) =>
-        `${s.no_surat || s.no_agenda || "Surat #" + s.id} - ${s.perihal || ""}` === suratLabel
-    );
+    const suratInput = suratLabel.trim();
+    const nomorSuratManual = suratInput.split(/\s+-\s+/)[0].trim();
+    const surat = suratOptions.find((s) => {
+      const nomor = String(s.no_surat || "").trim();
+      const agenda = String(s.no_agenda || "").trim();
+      return (
+        suratInput === `${s.no_surat || s.no_agenda || "Surat #" + s.id} - ${s.perihal || ""}` ||
+        suratInput.toLowerCase() === nomor.toLowerCase() ||
+        suratInput.toLowerCase() === agenda.toLowerCase() ||
+        nomorSuratManual.toLowerCase() === nomor.toLowerCase() ||
+        nomorSuratManual.toLowerCase() === agenda.toLowerCase()
+      );
+    });
 
     const keUserId = Number(
       document.getElementById("f-staf").value
     );
 
-    if (!surat) {
-      showToast("Pilih nomor surat dari daftar yang tersedia.");
+    if (!nomorSuratManual) {
+      showToast("Nomor surat wajib diisi.");
       return;
     }
 
@@ -280,7 +289,7 @@ document.getElementById("dsp-form").addEventListener("submit", async (event) => 
     const catatanTambahan = document.getElementById("f-catatan").value.trim();
 
     const payload = {
-      surat_masuk_id: Number(surat.id),
+      ...(surat ? { surat_masuk_id: Number(surat.id) } : { nomor_surat: nomorSuratManual }),
       ke_user_id: keUserId,
       catatan: [instruksi, catatanTambahan].filter(Boolean).join("\n"),
       deadline: deadlineRaw || ""

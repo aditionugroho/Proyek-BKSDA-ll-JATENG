@@ -92,7 +92,27 @@ class JadwalController extends BaseController
             return $this->unauthorized();
         }
 
-        $rows = (new JadwalModel())->getAgendaSeksi();
+        $user = $this->getCurrentUser();
+        if (!$user) {
+            return $this->unauthorized();
+        }
+
+        $model = new JadwalModel();
+        $canSeeImportant = in_array(($user['role'] ?? ''), ['staf', 'kepala_seksi'], true);
+        $rows = $model->getAgendaSeksi(
+            isset($user['resort_id']) ? (int) $user['resort_id'] : null,
+            $canSeeImportant
+        );
+
+        // Admin melihat agenda bersama; Kepala Seksi juga melihat agenda
+        // pribadi miliknya sendiri. Agenda pribadi pengguna lain tetap tersembunyi.
+        if (($user['role'] ?? '') === 'kepala_seksi') {
+            $rows = array_merge($rows, $model->getAgendaPribadi((int) $user['id']));
+            usort($rows, static fn ($a, $b) => strcmp(
+                $a['tanggal'] . ' ' . $a['jam_mulai'],
+                $b['tanggal'] . ' ' . $b['jam_mulai']
+            ));
+        }
 
         return $this->respond([
             'status' => true,
@@ -115,7 +135,10 @@ class JadwalController extends BaseController
         $model = new JadwalModel();
 
         $rows = array_merge(
-            $model->getAgendaSeksi(),
+            $model->getAgendaSeksi(
+                isset($user['resort_id']) ? (int) $user['resort_id'] : null,
+                in_array(($user['role'] ?? ''), ['staf', 'kepala_seksi'], true)
+            ),
             (new JadwalModel())->getAgendaPribadi((int) $user['id'])
         );
 
@@ -168,7 +191,7 @@ class JadwalController extends BaseController
 
         $jenis = $data['jenis'] ?? 'pribadi';
 
-        if ($jenis === 'seksi') {
+        if (in_array($jenis, ['seksi', 'penting'], true)) {
             if (
                 !in_array(
                     $user['role'],
@@ -178,8 +201,14 @@ class JadwalController extends BaseController
             ) {
                 return $this->respond([
                     'status' => false,
-                    'message' => 'Hanya Admin dan Kepala Seksi yang dapat menambahkan agenda seksi.',
+                    'message' => 'Hanya Admin dan Kepala Seksi yang dapat membuat agenda bersama.',
                 ], 403);
+            }
+            if ($jenis === 'penting' && (int) ($user['resort_id'] ?? 0) < 1) {
+                return $this->respond([
+                    'status' => false,
+                    'message' => 'Jadwal Penting hanya dapat dibuat oleh pengguna yang memiliki resort.',
+                ], 422);
             }
         } elseif ($jenis !== 'pribadi') {
             return $this->respond([

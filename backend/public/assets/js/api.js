@@ -1237,6 +1237,23 @@ const EOfficeAPI = (() => {
     return request("GET", endpoint + encodeURIComponent(id));
   }
 
+  async function previewSuratKeluarFile(id) {
+    const token = getToken();
+    if (!token) throw new Error("Sesi login tidak ditemukan.");
+
+    const response = await fetch(
+      API_CONFIG.BASE_URL + "/surat-keluar/" + encodeURIComponent(id) + "/preview",
+      { headers: { Authorization: "Bearer " + token } }
+    );
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data?.message || "Preview surat keluar gagal dimuat.");
+    }
+
+    return response.blob();
+  }
+
   async function getDisposisiSayaDetail(id) {
     return request("GET", "/disposisi/" + id);
   }
@@ -1865,6 +1882,7 @@ const EOfficeAPI = (() => {
     deleteJadwalSaya: deleteJadwalSaya,
     getNotifikasiSaya: getNotifikasiSaya,
     getSuratSayaDetail: getSuratSayaDetail,
+    previewSuratKeluarFile: previewSuratKeluarFile,
     getDisposisiSayaDetail: getDisposisiSayaDetail,
     getDokumenSayaDetail: getDokumenSayaDetail,
     getArsipSayaDetail: getArsipSayaDetail,
